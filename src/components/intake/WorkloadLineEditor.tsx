@@ -86,7 +86,7 @@ export function WorkloadLineEditor({
   const idPrefix = line.id;
 
   return (
-    <fieldset className="rounded-xl border border-zinc-300 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 sm:p-5">
+    <fieldset className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-lg backdrop-blur-sm transition-colors hover:border-emerald-400/30 sm:p-5">
       <legend className="px-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
         Workload line {index + 1}
       </legend>

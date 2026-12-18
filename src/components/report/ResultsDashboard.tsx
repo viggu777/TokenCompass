@@ -105,7 +105,7 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
             <span className="w-36 shrink-0 text-sm text-zinc-700 dark:text-zinc-300">{entry.label}</span>
             <span className="h-5 flex-1 overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
               <span
-                className={`block h-full ${entry.color}`}
+                className={`lever-bar block h-full ${entry.color}`}
                 style={{
                   width: `${maxLever > 0 ? Math.max(0, (entry.value / maxLever) * 100) : 0}%`,
                 }}
