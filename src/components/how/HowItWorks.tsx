@@ -20,7 +20,7 @@ function MockFieldRow({
   origin: "explicit" | "inferred" | "missing";
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm">
       <span className="text-zinc-400">{label}</span>
       <span className="flex items-center gap-2.5">
         <span className="font-medium text-white">{value}</span>
@@ -175,7 +175,7 @@ export function HowItWorks() {
                 onClick={() => goTo(index)}
                 className={`rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                   isActive
-                    ? "bg-emerald-500 text-black shadow-[0_0_20px_rgb(16_185_129/0.4)]"
+                    ? "bg-accent text-accent-ink shadow-[0_0_20px_rgb(184_243_107/0.35)]"
                     : "border border-white/15 bg-white/5 text-zinc-300 hover:border-emerald-400/40 hover:text-white"
                 }`}
               >

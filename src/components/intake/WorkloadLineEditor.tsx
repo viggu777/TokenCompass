@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { getCatalogModelsByProvider } from "@/lib/catalog/models";
 import {
   PROVIDERS,
@@ -86,13 +87,46 @@ export function WorkloadLineEditor({
   }
 
   const idPrefix = line.id;
+  const [lineOpen, setLineOpen] = useState(true);
+  // Caching/batch shares start visible only when AI extraction supplied
+  // them, keeping the default form focused on core fields.
+  const [advancedOpen, setAdvancedOpen] = useState(
+    () =>
+      Boolean(provenance?.repeatedPrefixShare) ||
+      Boolean(provenance?.batchEligibleShare),
+  );
+  const currentModel = models.find((m) => m.apiModelId === line.modelId);
+  const providerLabel =
+    PROVIDERS.find((p) => p.id === line.providerId)?.label ?? line.providerId;
 
   return (
-    <fieldset className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-lg backdrop-blur-sm transition-colors hover:border-emerald-400/30 sm:p-5">
-      <legend className="px-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+    <fieldset className="rounded-2xl border border-line bg-pine-800/70 p-4 shadow-lg transition-colors hover:border-accent/40 sm:p-5">
+      <legend className="px-1 text-sm font-semibold text-zinc-100">
         Workload line {index + 1}
       </legend>
 
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <span className="truncate text-xs text-fog">
+          {providerLabel} · {currentModel?.displayName ?? line.modelId}
+        </span>
+        <button
+          type="button"
+          aria-expanded={lineOpen}
+          aria-controls={`${idPrefix}-body`}
+          onClick={() => setLineOpen((open) => !open)}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-emerald-300 transition hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        >
+          {lineOpen ? "Collapse" : "Expand"}
+          <span
+            aria-hidden="true"
+            className={`inline-block transition-transform ${lineOpen ? "rotate-180" : ""}`}
+          >
+            ▾
+          </span>
+        </button>
+      </div>
+
+      <div id={`${idPrefix}-body`} hidden={!lineOpen}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={`${idPrefix}-provider`} className="mb-1 block text-sm font-medium">
@@ -226,7 +260,25 @@ export function WorkloadLineEditor({
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="sm:col-span-2">
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            aria-controls={`${idPrefix}-advanced`}
+            onClick={() => setAdvancedOpen((open) => !open)}
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-emerald-300 transition hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            Caching &amp; batch shares
+            <span
+              aria-hidden="true"
+              className={`inline-block transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+            >
+              ▾
+            </span>
+          </button>
+        </div>
+
+        <div id={`${idPrefix}-advanced`} hidden={!advancedOpen} className="grid grid-cols-2 gap-3 sm:col-span-2">
           <div>
             <label htmlFor={`${idPrefix}-repeated`} className="mb-1 block text-sm font-medium">
               {fieldLabel("repeatedPrefixShare", "Repeated prefix (%)")}
@@ -284,6 +336,7 @@ export function WorkloadLineEditor({
         >
           Remove line
         </button>
+      </div>
       </div>
     </fieldset>
   );

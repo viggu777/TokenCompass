@@ -149,7 +149,17 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
         <span className="text-xs text-zinc-400">— fills the box, then edit it to match your workload</span>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4">
+      <form
+        onSubmit={handleSubmit}
+        className="mt-4 rounded-2xl border border-line bg-pine-800/70 p-4 shadow-lg sm:p-5"
+      >
+        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-fog">
+          <span><span className="text-emerald-300">1</span> Describe</span>
+          <span aria-hidden="true">→</span>
+          <span><span className="text-emerald-300">2</span> Review the badges</span>
+          <span aria-hidden="true">→</span>
+          <span><span className="text-emerald-300">3</span> Calculate</span>
+        </p>
         <label htmlFor="workload-description" className="mb-1 block text-sm font-medium">
           Your LLM workload, in your own words
         </label>
@@ -161,7 +171,7 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="e.g. We run a support bot on a frontier model, about 40k chats a month with a long system prompt, plus a nightly job that tags support tickets in bulk."
-          className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:border-zinc-700 dark:bg-zinc-900"
+          className="w-full rounded-xl border border-line bg-pine-950 px-3.5 py-3 text-sm text-zinc-50 shadow-inner placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-describedby="describe-help describe-count"
         />
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
@@ -185,9 +195,20 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
         <button
           type="submit"
           disabled={isLoading || text.trim().length === 0}
-          className="mt-4 rounded-md bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+          aria-busy={isLoading}
+          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink shadow-[0_0_24px_rgb(184_243_107/0.25)] transition hover:bg-accent/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isLoading ? "Extracting…" : "Extract workload"}
+          {isLoading ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black"
+              />
+              Extracting…
+            </>
+          ) : (
+            "Extract workload"
+          )}
         </button>
       </form>
     </section>

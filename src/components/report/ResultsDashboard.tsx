@@ -1,3 +1,4 @@
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { getCatalogModelById } from "@/lib/catalog/models";
 import { PROVIDERS } from "@/lib/domain/constants";
 import type { CostEngineResult } from "@/lib/engine/costEngine";
@@ -46,6 +47,14 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
     color: LEVER_COLORS[index],
   }));
   const maxLever = Math.max(...leverEntries.map((e) => e.value), 0);
+  const savingsPct =
+    result.totals.baselineMonthlyUsd > 0
+      ? (savings / result.totals.baselineMonthlyUsd) * 100
+      : 0;
+  const optimizedPct =
+    result.totals.baselineMonthlyUsd > 0
+      ? (result.totals.optimizedMonthlyUsd / result.totals.baselineMonthlyUsd) * 100
+      : 100;
 
   return (
     <section id="results" aria-labelledby="results-heading" className="scroll-mt-24">
@@ -60,20 +69,46 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-zinc-300 p-5 dark:border-zinc-700">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Current monthly spend</p>
-          <p className="mt-1 text-3xl font-semibold">{usd(result.totals.baselineMonthlyUsd)}</p>
+          <p className="mt-1 text-3xl font-semibold"><AnimatedNumber value={result.totals.baselineMonthlyUsd} /></p>
         </div>
         <div className="rounded-xl border border-emerald-700/40 bg-emerald-50 p-5 dark:border-emerald-500/40 dark:bg-emerald-950">
           <p className="text-sm text-emerald-900 dark:text-emerald-200">Optimised monthly spend</p>
           <p className="mt-1 text-3xl font-semibold text-emerald-900 dark:text-emerald-100">
-            {usd(result.totals.optimizedMonthlyUsd)}
+            <AnimatedNumber value={result.totals.optimizedMonthlyUsd} />
           </p>
         </div>
         <div className="rounded-xl border border-zinc-300 p-5 dark:border-zinc-700">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Annual savings</p>
-          <p className="mt-1 text-3xl font-semibold">{usd(result.annualSavingsUsd)}</p>
+          <p className="mt-1 text-3xl font-semibold"><AnimatedNumber value={result.annualSavingsUsd} /></p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            {usd(savings)}/month self-serve · {usd(result.totals.meterlineMonthlyUsd)}/month with the hypothetical Meterline scenario
+            {usd(savings)}/month self-serve · {savingsPct.toFixed(1)}% potential saving · {usd(result.totals.meterlineMonthlyUsd)}/month with the hypothetical Meterline scenario
           </p>
+        </div>
+      </div>
+
+      <div
+        className="mt-6 rounded-xl border border-zinc-300 p-5 dark:border-zinc-700"
+        role="img"
+        aria-label={`Current monthly spend ${usd(result.totals.baselineMonthlyUsd, 2)} versus optimised ${usd(result.totals.optimizedMonthlyUsd, 2)}`}
+      >
+        <div className="flex items-baseline justify-between text-sm">
+          <span className="text-zinc-600 dark:text-zinc-400">Current</span>
+          <span className="font-medium tabular-nums">{usd(result.totals.baselineMonthlyUsd, 2)}/mo</span>
+        </div>
+        <div className="mt-1.5 h-3 overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
+          <div className="h-full w-full bg-zinc-500" />
+        </div>
+        <div className="mt-4 flex items-baseline justify-between text-sm">
+          <span className="text-zinc-600 dark:text-zinc-400">Optimised</span>
+          <span className="font-medium text-emerald-700 tabular-nums dark:text-emerald-300">
+            {usd(result.totals.optimizedMonthlyUsd, 2)}/mo ({savingsPct.toFixed(1)}% less)
+          </span>
+        </div>
+        <div className="mt-1.5 h-3 overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
+          <div
+            className="lever-bar h-full bg-accent"
+            style={{ width: `${Math.max(1.5, optimizedPct)}%` }}
+          />
         </div>
       </div>
 
@@ -102,7 +137,7 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
       <div className="mt-4 space-y-3" role="img" aria-label={`Savings by lever: ${leverEntries.map((e) => `${e.label} ${usd(e.value)}/month`).join(", ")}`}>
         {leverEntries.map((entry) => (
           <div key={entry.key} className="flex items-center gap-3">
-            <span className="w-36 shrink-0 text-sm text-zinc-700 dark:text-zinc-300">{entry.label}</span>
+            <span className="w-24 shrink-0 text-sm text-zinc-700 sm:w-36 dark:text-zinc-300">{entry.label}</span>
             <span className="h-5 flex-1 overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
               <span
                 className={`lever-bar block h-full ${entry.color}`}
@@ -111,7 +146,7 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
                 }}
               />
             </span>
-            <span className="w-24 shrink-0 text-right text-sm font-medium">{usd(entry.value)}/mo</span>
+            <span className="w-16 shrink-0 text-right text-xs font-medium tabular-nums sm:w-24 sm:text-sm">{usd(entry.value)}/mo</span>
           </div>
         ))}
       </div>
@@ -133,7 +168,7 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
                 ({providerLabel(line.providerId)})
               </span>
             </h3>
-            <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">
+            <p className="mt-2 text-sm text-zinc-700 tabular-nums dark:text-zinc-300">
               {usd(line.baselineMonthlyUsd, 2)}/month today →{" "}
               <strong>{usd(line.optimizedMonthlyUsd, 2)}/month</strong> optimised
               (saves {usd(line.baselineMonthlyUsd - line.optimizedMonthlyUsd, 2)}/month).
@@ -187,8 +222,10 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
         ))}
       </div>
 
-      <div className="mt-8 rounded-xl bg-zinc-100 p-5 dark:bg-zinc-900">
-        <h3 className="font-semibold">Assumptions &amp; method</h3>
+      <details className="mt-8 rounded-xl bg-zinc-100 p-5 dark:bg-zinc-900">
+        <summary className="cursor-pointer rounded font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+          Assumptions &amp; method
+        </summary>
         <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-zinc-700 dark:text-zinc-300">
           {result.assumptions.map((assumption) => (
             <li key={assumption}>{assumption}</li>
@@ -200,7 +237,7 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
           is double-counted. Every price traces to an official source in
           PRICING_SOURCES.md; quality tiers and their evidence are in MODEL_TIERS.md.
         </p>
-      </div>
+      </details>
     </section>
   );
 }

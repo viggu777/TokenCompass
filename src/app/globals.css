@@ -6,13 +6,29 @@
 
 :root {
   color-scheme: dark;
-  --background: #050807;
-  --foreground: #f4f4f5;
+  /* TokenCompass design tokens (dark graphite + chartreuse, 2026-12-19). */
+  --background: #080b09;
+  --foreground: #f1f5ef;
+  --surface-1: #0d120f;
+  --surface-2: #121914;
+  --surface-3: #18211b;
+  --accent: #b8f36b;
+  --accent-ink: #111709;
+  --fog: #9aa69d;
+  --line: #253128;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-pine-950: var(--background);
+  --color-pine-900: var(--surface-1);
+  --color-pine-800: var(--surface-2);
+  --color-pine-700: var(--surface-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-fog: var(--fog);
+  --color-line: var(--line);
   --font-sans: ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
@@ -41,7 +57,7 @@ body {
 }
 
 .text-gradient {
-  background: linear-gradient(92deg, #34d399 0%, #2dd4bf 48%, #38bdf8 100%);
+  background: linear-gradient(92deg, #b8f36b 0%, #34d399 52%, #2dd4bf 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
