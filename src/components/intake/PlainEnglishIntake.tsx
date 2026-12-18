@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getCatalogModelsByProvider } from "@/lib/catalog/models";
 import { LIMITS } from "@/lib/domain/constants";
 import type { FieldOrigin, WorkloadLine } from "@/lib/domain/types";
@@ -11,6 +11,21 @@ export type ProvenanceByLine = Record<
   string,
   Partial<Record<string, FieldOrigin>>
 >;
+
+const EXAMPLES = [
+  {
+    label: "Support bot",
+    text: "We run a support bot on a frontier model, about 40k chats a month with a long system prompt.",
+  },
+  {
+    label: "Nightly tagging",
+    text: "Every night we tag 200k support tickets with an LLM. It can wait until morning, so batch is fine.",
+  },
+  {
+    label: "Email classification",
+    text: "We classify incoming emails, roughly 500k messages a month, short prompts, good-enough quality is fine.",
+  },
+] as const;
 
 interface PlainEnglishIntakeProps {
   onDraft: (lines: WorkloadLine[], provenance: ProvenanceByLine) => void;
@@ -67,6 +82,7 @@ function draftToWorkloadLines(
 }
 
 export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -113,11 +129,32 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
         before any cost is calculated.
       </p>
 
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+          Try an example
+        </span>
+        {EXAMPLES.map((example) => (
+          <button
+            key={example.label}
+            type="button"
+            onClick={() => {
+              setText(example.text);
+              textareaRef.current?.focus();
+            }}
+            className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-medium text-emerald-200 transition hover:border-emerald-400/60 hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            {example.label}
+          </button>
+        ))}
+        <span className="text-xs text-zinc-500">— fills the box, then edit it to match your workload</span>
+      </div>
+
       <form onSubmit={handleSubmit} className="mt-4">
         <label htmlFor="workload-description" className="mb-1 block text-sm font-medium">
           Your LLM workload, in your own words
         </label>
         <textarea
+          ref={textareaRef}
           id="workload-description"
           rows={5}
           maxLength={LIMITS.MAX_TEXT_CHARS}

@@ -1,3 +1,4 @@
+import { HowItWorks } from "@/components/how/HowItWorks";
 import { WorkloadBuilder } from "@/components/intake/WorkloadBuilder";
 import { Reveal } from "@/components/ui/Reveal";
 import { CATALOG_MODELS, CATALOG_LAST_VERIFIED_AT } from "@/lib/catalog/models";
@@ -165,39 +166,11 @@ export default function Home() {
         </section>
 
         {/* How it works */}
-        <section id="how-it-works" aria-labelledby="how-heading" className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 py-16">
+        <div className="mx-auto w-full max-w-6xl px-6 py-16">
           <Reveal>
-            <h2 id="how-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              How it works
-            </h2>
-            <ol className="mt-8 grid gap-4 sm:grid-cols-3">
-              <li className="group rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-emerald-400/40 hover:bg-white/[0.07]">
-                <p className="font-mono text-sm text-emerald-400">01</p>
-                <p className="mt-3 font-semibold">Describe or enter</p>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  AI extraction is optional and always reviewed by you first.
-                  Unknown values stay missing — never invented.
-                </p>
-              </li>
-              <li className="group rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-emerald-400/40 hover:bg-white/[0.07]">
-                <p className="font-mono text-sm text-emerald-400">02</p>
-                <p className="mt-3 font-semibold">Deterministic math</p>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  Pricing, tiers and savings are plain tested code over a dated,
-                  sourced catalog — the LLM never touches the numbers.
-                </p>
-              </li>
-              <li className="group rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-emerald-400/40 hover:bg-white/[0.07]">
-                <p className="font-mono text-sm text-emerald-400">03</p>
-                <p className="mt-3 font-semibold">Honest savings</p>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  Levers are applied in order without double-counting. No saving
-                  found? We say so instead of inventing one.
-                </p>
-              </li>
-            </ol>
+            <HowItWorks />
           </Reveal>
-        </section>
+        </div>
 
         <div className="mx-auto w-full max-w-6xl px-6 pb-20">
           <Reveal>
