@@ -18,3 +18,10 @@
 **Learned:** Windows Application Control on this machine blocks unsigned native .node binaries, so local builds use webpack + WASM SWC and tests are verified in Linux CI; strict Zod objects keep lead PII out of public reports by construction.
 **Stuck on:** Local Vitest execution is blocked by the machine policy (the same suite passes in CI); the active GitHub account had to be switched to viggu777 before creating the remote.
 **Tomorrow:** Dec 18 evening/night blocks: verify official provider pricing and build the model catalog, then the deterministic cost engine.
+
+## Day 4 — 2026-12-18
+**Hours worked:** 3
+**Shipped today:** Verified catalog of 18 models across 6 providers from official pricing pages (PRICING_SOURCES.md, MODEL_TIERS.md); deterministic cost engine with sequential anti-double-counting levers and 12 tests; full suite of 41 tests green in CI.
+**Learned:** Provider pricing semantics differ wildly (peak/off-peak at DeepSeek, short/long context at OpenAI, implicit caching at Gemini); a single generic discount would hide all of it, and unverified levers must be disabled rather than estimated.
+**Stuck on:** Local test execution is still blocked by this machine's policy (CI verifies the suite); typecheck and CI caught two of my own mistakes before they shipped.
+**Tomorrow:** Landing page, manual workload builder, Groq plain-English intake and results page.
