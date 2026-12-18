@@ -16,7 +16,12 @@ describe("Home page smoke test", () => {
         name: /cut your llm bill without cutting quality/i,
       }),
     ).toBeTruthy();
-    expect(screen.getByText(/describe your workload/i)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /describe my workload/i }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Describe your workload" }),
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /calculate my costs/i }),
     ).toBeTruthy();
