@@ -232,7 +232,8 @@ describe("cost engine: caching and batch levers", () => {
 
   it("applies batch prices once, only to the batch-eligible share", () => {
     // B alone, 50% batch-eligible, no repeated prefix:
-    // real-time 5,000 req @ standard = $35; batch 5,000 req @ batch = $17.50.
+    // real-time 5,000 req @ standard = $35 (input $10 + output $25);
+    // batch 5,000 req @ batch = $17.50 (input $5 + output $12.50). Total $52.50.
     const result = runSynthetic(
       makeLine({
         modelId: "test-b",
@@ -243,8 +244,8 @@ describe("cost engine: caching and batch levers", () => {
       bFrontierMatrix,
     );
     const [line] = result.lines;
-    expect(line.optimizedMonthlyUsd).toBeCloseTo(42.5, 6);
-    expect(line.contributionsUsd.batchUsd).toBeCloseTo(27.5, 6);
+    expect(line.optimizedMonthlyUsd).toBeCloseTo(52.5, 6);
+    expect(line.contributionsUsd.batchUsd).toBeCloseTo(17.5, 6);
     expect(line.contributionsUsd.cachingUsd).toBe(0);
   });
 });
