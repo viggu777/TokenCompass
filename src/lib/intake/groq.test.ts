@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from "vitest";
+import { EXTRACTION_SCHEMA_VERSION } from "../domain/constants";
+import { IntakeError, parseWorkloadDescription } from "./groq";
+
+function groqResponse(content: unknown, usage = { prompt_tokens: 120, completion_tokens: 80 }) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      choices: [{ message: { content: typeof content === "string" ? content : JSON.stringify(content) } }],
+      usage,
+    }),
+  } as unknown as Response;
+}
+
+const validExtraction = {
+  schemaVersion: EXTRACTION_SCHEMA_VERSION,
+  lines: [
+    {
+      providerId: { value: "openai", origin: "explicit" },
+      modelId: { value: "gpt-6-luna", origin: "inferred" },
+      requestsPerMonth: { value: 40_000, origin: "explicit" },
+      averageInputTokens: { value: null, origin: "missing" },
+      averageOutputTokens: { value: null, origin: "missing" },
+      taskType: { value: "chat", origin: "inferred" },
+      qualityRequirement: { value: null, origin: "missing" },
+      repeatedPrefixShare: { value: null, origin: "missing" },
+      batchEligibleShare: { value: null, origin: "missing" },
+    },
+  ],
+  warnings: ["Token counts were not stated and must be confirmed."],
+};
+
+describe("parseWorkloadDescription", () => {
+  it("accepts valid structured output and preserves provenance + missing tokens", async () => {
+    const fetchFn = vi.fn(async () => groqResponse(validExtraction));
+    const result = await parseWorkloadDescription("40k chats a month", {
+      apiKey: "test-key",
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    const [line] = result.data.lines;
+    expect(line.providerId).toEqual({ value: "openai", origin: "explicit" });
+    expect(line.requestsPerMonth).toEqual({ value: 40_000, origin: "explicit" });
+    expect(line.averageInputTokens).toEqual({ value: null, origin: "missing" });
+    expect(result.usage).toEqual({ promptTokens: 120, completionTokens: 80 });
+  });
+
+  it("fails closed (manual fallback) when no API key is configured", async () => {
+    await expect(
+      parseWorkloadDescription("anything", { apiKey: "" }),
+    ).rejects.toMatchObject({ code: "LLM_UNAVAILABLE" });
+  });
+
+  it("rejects malformed JSON content", async () => {
+    const fetchFn = vi.fn(async () => groqResponse("this is not json"));
+    await expect(
+      parseWorkloadDescription("anything", {
+        apiKey: "test-key",
+        fetchFn: fetchFn as unknown as typeof fetch,
+      }),
+    ).rejects.toBeInstanceOf(IntakeError);
+  });
+
+  it("rejects schema-invalid output (unknown provider)", async () => {
+    const invalid = {
+      ...validExtraction,
+      lines: [
+        {
+          ...validExtraction.lines[0],
+          providerId: { value: "unknown-provider", origin: "explicit" },
+        },
+      ],
+    };
+    const fetchFn = vi.fn(async () => groqResponse(invalid));
+    await expect(
+      parseWorkloadDescription("anything", {
+        apiKey: "test-key",
+        fetchFn: fetchFn as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: "LLM_UNAVAILABLE" });
+  });
+
+  it("rejects provider/model pairs outside the verified catalog", async () => {
+    const invalidPair = {
+      ...validExtraction,
+      lines: [
+        {
+          ...validExtraction.lines[0],
+          modelId: { value: "not-a-real-model", origin: "explicit" },
+        },
+      ],
+    };
+    const fetchFn = vi.fn(async () => groqResponse(invalidPair));
+    await expect(
+      parseWorkloadDescription("anything", {
+        apiKey: "test-key",
+        fetchFn: fetchFn as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: "LLM_UNAVAILABLE" });
+  });
+
+  it("maps provider network failures and timeouts to a safe fallback error", async () => {
+    const networkFail = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(
+      parseWorkloadDescription("anything", {
+        apiKey: "test-key",
+        fetchFn: networkFail as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: "LLM_UNAVAILABLE" });
+
+    const timeoutErr = new Error("timed out");
+    timeoutErr.name = "TimeoutError";
+    const timeoutFail = vi.fn(async () => {
+      throw timeoutErr;
+    });
+    await expect(
+      parseWorkloadDescription("anything", {
+        apiKey: "test-key",
+        fetchFn: timeoutFail as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow(/timed out/i);
+  });
+});
