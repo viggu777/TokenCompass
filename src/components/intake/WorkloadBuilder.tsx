@@ -134,7 +134,7 @@ export function WorkloadBuilder() {
 
   function scrollToId(id: string) {
     const element = document.getElementById(id);
-    if (!element) return;
+    if (!element || typeof element.scrollIntoView !== "function") return;
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
