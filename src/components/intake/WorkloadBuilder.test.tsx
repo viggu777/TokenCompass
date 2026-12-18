@@ -1,0 +1,72 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { WorkloadBuilder } from "./WorkloadBuilder";
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+describe("WorkloadBuilder", () => {
+  it("adds and removes workload lines", () => {
+    render(<WorkloadBuilder />);
+    expect(screen.queryByText("Workload line 2")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /add workload line/i }));
+    expect(screen.getByText("Workload line 2")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove line 2" }));
+    expect(screen.queryByText("Workload line 2")).toBeNull();
+  });
+
+  it("shows validation errors instead of calculating invalid input", async () => {
+    render(<WorkloadBuilder />);
+    const requestsInput = await screen.findByLabelText(/monthly requests/i);
+    fireEvent.change(requestsInput, { target: { value: "0" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /calculate my costs/i }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/requests/i);
+  });
+
+  it("restores a saved draft from localStorage after reload", async () => {
+    window.localStorage.setItem(
+      "tokencompass:draft:v1",
+      JSON.stringify({
+        version: 1,
+        lines: [
+          {
+            id: "seed-line-1",
+            providerId: "anthropic",
+            modelId: "claude-sonnet-5-5",
+            requestsPerMonth: 12_345,
+            averageInputTokens: 900,
+            averageOutputTokens: 250,
+            taskType: "chat",
+            qualityRequirement: "good_enough",
+            repeatedPrefixShare: 0.2,
+            batchEligibleShare: 0,
+          },
+        ],
+      }),
+    );
+
+    render(<WorkloadBuilder />);
+
+    const requestsInput = await screen.findByLabelText(/monthly requests/i);
+    expect((requestsInput as HTMLInputElement).value).toBe("12345");
+  });
+
+  it("calculates and shows results for a valid manual workload", async () => {
+    render(<WorkloadBuilder />);
+    fireEvent.click(screen.getByRole("button", { name: /calculate my costs/i }));
+
+    expect(await screen.findByText(/your estimated savings/i)).toBeTruthy();
+    expect(screen.getByText(/current monthly spend/i)).toBeTruthy();
+  });
+});

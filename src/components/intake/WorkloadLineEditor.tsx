@@ -1,0 +1,288 @@
+"use client";
+
+import { getCatalogModelsByProvider } from "@/lib/catalog/models";
+import {
+  PROVIDERS,
+  QUALITY_REQUIREMENTS,
+  TASK_TYPES,
+  type ProviderId,
+} from "@/lib/domain/constants";
+import type { FieldOrigin, WorkloadLine } from "@/lib/domain/types";
+import { FieldOriginBadge } from "./FieldOriginBadge";
+
+const inputClass =
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-1 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:focus-visible:ring-emerald-400";
+
+const TASK_LABELS: Record<WorkloadLine["taskType"], string> = {
+  chat: "Chat",
+  classification_extraction: "Classification / extraction",
+  summarisation: "Summarisation",
+  code_generation: "Code generation",
+  rag_qa: "RAG / Q&A",
+  agentic_multi_step: "Agentic / multi-step",
+};
+
+const QUALITY_LABELS: Record<WorkloadLine["qualityRequirement"], string> = {
+  must_stay_frontier: "Must stay frontier",
+  good_enough: "Good enough is fine",
+  cheapest_that_works: "Cheapest that works",
+};
+
+interface WorkloadLineEditorProps {
+  line: WorkloadLine;
+  index: number;
+  provenance?: Partial<Record<string, FieldOrigin>>;
+  canRemove: boolean;
+  onChange: (line: WorkloadLine) => void;
+  onRemove: () => void;
+  onDuplicate: () => void;
+}
+
+export function WorkloadLineEditor({
+  line,
+  index,
+  provenance,
+  canRemove,
+  onChange,
+  onRemove,
+  onDuplicate,
+}: WorkloadLineEditorProps) {
+  const lineLabel = `line ${index + 1}`;
+  const models = getCatalogModelsByProvider(line.providerId);
+
+  function update(patch: Partial<WorkloadLine>) {
+    onChange({ ...line, ...patch });
+  }
+
+  function setNumber(field: keyof WorkloadLine, raw: string) {
+    const value = raw === "" ? 0 : Number(raw);
+    update({ [field]: value } as Partial<WorkloadLine>);
+  }
+
+  function setShare(field: "repeatedPrefixShare" | "batchEligibleShare", raw: string) {
+    const percent = raw === "" ? 0 : Number(raw);
+    const clamped = Math.min(100, Math.max(0, percent));
+    update({ [field]: clamped / 100 });
+  }
+
+  function changeProvider(providerId: ProviderId) {
+    const firstModel = getCatalogModelsByProvider(providerId)[0];
+    update({
+      providerId,
+      modelId: firstModel?.apiModelId ?? "",
+    });
+  }
+
+  function fieldLabel(field: string, text: string) {
+    const origin = provenance?.[field];
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <span>{text}</span>
+        {origin ? <FieldOriginBadge origin={origin} /> : null}
+      </span>
+    );
+  }
+
+  const idPrefix = line.id;
+
+  return (
+    <fieldset className="rounded-xl border border-zinc-300 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 sm:p-5">
+      <legend className="px-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        Workload line {index + 1}
+      </legend>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${idPrefix}-provider`} className="mb-1 block text-sm font-medium">
+            {fieldLabel("providerId", "Current provider")}
+          </label>
+          <select
+            id={`${idPrefix}-provider`}
+            className={inputClass}
+            value={line.providerId}
+            onChange={(e) => changeProvider(e.target.value as ProviderId)}
+          >
+            {PROVIDERS.map((provider) => (
+              <option key={provider.id} value={provider.id}>
+                {provider.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor={`${idPrefix}-model`} className="mb-1 block text-sm font-medium">
+            {fieldLabel("modelId", "Current model")}
+          </label>
+          <select
+            id={`${idPrefix}-model`}
+            className={inputClass}
+            value={line.modelId}
+            onChange={(e) => update({ modelId: e.target.value })}
+          >
+            {models.map((model) => (
+              <option key={model.id} value={model.apiModelId}>
+                {model.displayName} ({model.apiModelId})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor={`${idPrefix}-requests`} className="mb-1 block text-sm font-medium">
+            {fieldLabel("requestsPerMonth", "Monthly requests")}
+          </label>
+          <input
+            id={`${idPrefix}-requests`}
+            type="number"
+            min={1}
+            inputMode="numeric"
+            className={inputClass}
+            value={line.requestsPerMonth}
+            onChange={(e) => setNumber("requestsPerMonth", e.target.value)}
+            aria-describedby={`${idPrefix}-requests-help`}
+          />
+          <p id={`${idPrefix}-requests-help`} className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            Requests to this model per month, e.g. 40,000.
+          </p>
+        </div>
+
+        <div>
+          <label htmlFor={`${idPrefix}-task`} className="mb-1 block text-sm font-medium">
+            {fieldLabel("taskType", "Task type")}
+          </label>
+          <select
+            id={`${idPrefix}-task`}
+            className={inputClass}
+            value={line.taskType}
+            onChange={(e) =>
+              update({ taskType: e.target.value as WorkloadLine["taskType"] })
+            }
+          >
+            {TASK_TYPES.map((task) => (
+              <option key={task} value={task}>
+                {TASK_LABELS[task]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor={`${idPrefix}-input-tokens`} className="mb-1 block text-sm font-medium">
+            {fieldLabel("averageInputTokens", "Avg input tokens / request")}
+          </label>
+          <input
+            id={`${idPrefix}-input-tokens`}
+            type="number"
+            min={0}
+            inputMode="numeric"
+            className={inputClass}
+            value={line.averageInputTokens}
+            onChange={(e) => setNumber("averageInputTokens", e.target.value)}
+            aria-describedby={`${idPrefix}-tokens-help`}
+          />
+        </div>
+
+        <div>
+          <label htmlFor={`${idPrefix}-output-tokens`} className="mb-1 block text-sm font-medium">
+            {fieldLabel("averageOutputTokens", "Avg output tokens / request")}
+          </label>
+          <input
+            id={`${idPrefix}-output-tokens`}
+            type="number"
+            min={0}
+            inputMode="numeric"
+            className={inputClass}
+            value={line.averageOutputTokens}
+            onChange={(e) => setNumber("averageOutputTokens", e.target.value)}
+            aria-describedby={`${idPrefix}-tokens-help`}
+          />
+          <p id={`${idPrefix}-tokens-help`} className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            Per request. Check your usage console or estimate prompt + reply length.
+          </p>
+        </div>
+
+        <div>
+          <label htmlFor={`${idPrefix}-quality`} className="mb-1 block text-sm font-medium">
+            {fieldLabel("qualityRequirement", "Quality requirement")}
+          </label>
+          <select
+            id={`${idPrefix}-quality`}
+            className={inputClass}
+            value={line.qualityRequirement}
+            onChange={(e) =>
+              update({
+                qualityRequirement: e.target.value as WorkloadLine["qualityRequirement"],
+              })
+            }
+          >
+            {QUALITY_REQUIREMENTS.map((quality) => (
+              <option key={quality} value={quality}>
+                {QUALITY_LABELS[quality]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor={`${idPrefix}-repeated`} className="mb-1 block text-sm font-medium">
+              {fieldLabel("repeatedPrefixShare", "Repeated prefix (%)")}
+            </label>
+            <input
+              id={`${idPrefix}-repeated`}
+              type="number"
+              min={0}
+              max={100}
+              inputMode="numeric"
+              className={inputClass}
+              value={Math.round(line.repeatedPrefixShare * 100)}
+              onChange={(e) => setShare("repeatedPrefixShare", e.target.value)}
+              aria-describedby={`${idPrefix}-shares-help`}
+            />
+          </div>
+          <div>
+            <label htmlFor={`${idPrefix}-batch`} className="mb-1 block text-sm font-medium">
+              {fieldLabel("batchEligibleShare", "Can wait 24h (%)")}
+            </label>
+            <input
+              id={`${idPrefix}-batch`}
+              type="number"
+              min={0}
+              max={100}
+              inputMode="numeric"
+              className={inputClass}
+              value={Math.round(line.batchEligibleShare * 100)}
+              onChange={(e) => setShare("batchEligibleShare", e.target.value)}
+              aria-describedby={`${idPrefix}-shares-help`}
+            />
+          </div>
+          <p id={`${idPrefix}-shares-help`} className="col-span-2 text-xs text-zinc-600 dark:text-zinc-400">
+            Repeated prefix = shared system prompt/context in input. Can wait = share of requests that can run as batch (up to 24h).
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={onDuplicate}
+          disabled={index === -1}
+          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          aria-label={`Duplicate ${lineLabel}`}
+        >
+          Duplicate line
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={!canRemove}
+          className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+          aria-label={`Remove ${lineLabel}`}
+        >
+          Remove line
+        </button>
+      </div>
+    </fieldset>
+  );
+}
