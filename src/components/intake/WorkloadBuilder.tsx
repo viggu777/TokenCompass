@@ -132,6 +132,15 @@ export function WorkloadBuilder() {
     setResult(null);
   }
 
+  function scrollToId(id: string) {
+    const element = document.getElementById(id);
+    if (!element) return;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    element.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
+
   function handleDraft(
     draftLines: WorkloadLine[],
     draftProvenance: ProvenanceByLine,
@@ -140,6 +149,7 @@ export function WorkloadBuilder() {
     setProvenance(draftProvenance);
     setErrors([]);
     setResult(null);
+    requestAnimationFrame(() => scrollToId("manual"));
   }
 
   function missingProvenanceErrors(): string[] {
@@ -179,6 +189,7 @@ export function WorkloadBuilder() {
     try {
       setErrors([]);
       setResult(computeReport(validated.data.lines));
+      requestAnimationFrame(() => scrollToId("results"));
     } catch (error) {
       setErrors([
         error instanceof Error
@@ -223,6 +234,7 @@ export function WorkloadBuilder() {
               index={index}
               provenance={provenance[line.id]}
               canRemove={lines.length > 1}
+              canDuplicate={lines.length < LIMITS.MAX_WORKLOAD_LINES}
               onChange={updateLine}
               onRemove={() => removeLine(line.id)}
               onDuplicate={() => duplicateLine(line.id)}

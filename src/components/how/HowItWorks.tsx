@@ -87,7 +87,7 @@ const STEPS: Step[] = [
             </span>
           </div>
         ))}
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-zinc-400">
           Illustrative proportions. Your chart comes from your inputs and the checked catalog.
         </p>
       </div>
@@ -147,7 +147,13 @@ export function HowItWorks() {
   const step = STEPS[active];
 
   return (
-    <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-24">
+    <section
+      id="how-it-works"
+      aria-labelledby="how-heading"
+      className="scroll-mt-24"
+      onMouseEnter={() => setPaused(true)}
+      onFocusCapture={() => setPaused(true)}
+    >
       <h2 id="how-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
         How it works
       </h2>
@@ -157,15 +163,14 @@ export function HowItWorks() {
       </p>
 
       <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-2xl backdrop-blur-sm sm:p-8">
-        <div role="tablist" aria-label="How TokenCompass works" className="flex flex-wrap gap-2">
+        <div role="group" aria-label="How TokenCompass works steps" className="flex flex-wrap gap-2">
           {STEPS.map((s, index) => {
             const isActive = index === active;
             return (
               <button
                 key={s.tab}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
+                aria-current={isActive ? "step" : undefined}
                 aria-label={`Step ${index + 1}: ${s.tab}`}
                 onClick={() => goTo(index)}
                 className={`rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
@@ -211,11 +216,11 @@ export function HowItWorks() {
                 {active === STEPS.length - 1 ? "Start again ⟳" : "Next step →"}
               </button>
               {paused ? (
-                <span className="text-xs text-zinc-500">Auto-play paused — click around freely</span>
+                <span className="text-xs text-zinc-400">Auto-play paused — click around freely</span>
               ) : null}
             </div>
           </div>
-          <div key={active} className="reveal is-visible rounded-2xl border border-white/10 bg-black/40 p-5">
+          <div key={active} className="animate-panel-in rounded-2xl border border-white/10 bg-black/40 p-5">
             {step.panel()}
           </div>
         </div>

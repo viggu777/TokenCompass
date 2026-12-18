@@ -130,7 +130,7 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+        <span className="text-xs font-medium tracking-wide text-zinc-400 uppercase">
           Try an example
         </span>
         {EXAMPLES.map((example) => (
@@ -146,7 +146,7 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
             {example.label}
           </button>
         ))}
-        <span className="text-xs text-zinc-500">— fills the box, then edit it to match your workload</span>
+        <span className="text-xs text-zinc-400">— fills the box, then edit it to match your workload</span>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-4">

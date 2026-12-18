@@ -22,7 +22,7 @@ describe("HowItWorks stepper", () => {
   it("jumps directly to a step via its tab", () => {
     render(<HowItWorks />);
     fireEvent.click(
-      screen.getByRole("tab", { name: /step 4: honest savings/i }),
+      screen.getByRole("button", { name: /step 4: honest savings/i }),
     );
     expect(
       screen.getByRole("heading", { name: /honest savings, every time/i }),
@@ -31,7 +31,7 @@ describe("HowItWorks stepper", () => {
 
   it("wraps back to step 1 from the last step", () => {
     render(<HowItWorks />);
-    fireEvent.click(screen.getByRole("tab", { name: /step 4/i }));
+    fireEvent.click(screen.getByRole("button", { name: /step 4/i }));
     fireEvent.click(screen.getByRole("button", { name: /start again/i }));
     expect(
       screen.getByRole("heading", { name: /describe it in plain english/i }),

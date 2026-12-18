@@ -32,7 +32,7 @@ function cheapestPerProvider() {
 }
 
 function formatUsd(value: number): string {
-  return value < 1 ? `$${value.toFixed(2)}` : `$${value.toFixed(2)}`;
+  return `$${value.toFixed(2)}`;
 }
 
 const PROVIDER_MARQUEE = [
@@ -45,6 +45,12 @@ export default function Home() {
 
   return (
     <div className="flex flex-1 flex-col bg-[#050807] text-zinc-50">
+      <a
+        href="#manual"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-emerald-500 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-black"
+      >
+        Skip to calculator
+      </a>
       <header className="sticky top-0 z-40 border-b border-white/10 bg-black/60 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-3.5">
           <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
@@ -52,13 +58,13 @@ export default function Home() {
             TokenCompass
           </span>
           <nav aria-label="Primary" className="hidden items-center gap-6 text-sm text-zinc-400 sm:flex">
-            <a href="#describe" className="rounded transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+            <a href="#describe" className="rounded px-2 py-2 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
               Describe
             </a>
-            <a href="#manual" className="rounded transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+            <a href="#manual" className="rounded px-2 py-2 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
               Manual entry
             </a>
-            <a href="#how-it-works" className="rounded transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+            <a href="#how-it-works" className="rounded px-2 py-2 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
               How it works
             </a>
           </nav>
@@ -128,7 +134,7 @@ export default function Home() {
                 <h2 className="text-sm font-semibold tracking-wide text-zinc-300 uppercase">
                   Live catalog snapshot
                 </h2>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-zinc-400">
                   Cheapest input price per provider · checked {CATALOG_LAST_VERIFIED_AT}
                 </p>
                 <ul className="mt-5 space-y-3.5">
@@ -136,11 +142,11 @@ export default function Home() {
                     <li key={provider.id} className="flex items-baseline justify-between gap-3 border-b border-white/5 pb-3 last:border-0 last:pb-0">
                       <span>
                         <span className="block text-sm font-medium text-white">{provider.label}</span>
-                        <span className="block text-xs text-zinc-500">{model?.displayName}</span>
+                        <span className="block text-xs text-zinc-400">{model?.displayName}</span>
                       </span>
                       <span className="font-mono text-sm text-emerald-300">
                         from {formatUsd(model?.inputPer1MUsd ?? 0)}
-                        <span className="text-zinc-500"> /1M in</span>
+                        <span className="text-zinc-400"> /1M in</span>
                       </span>
                     </li>
                   ))}
@@ -180,7 +186,7 @@ export default function Home() {
       </main>
 
       <footer className="border-t border-white/10 py-8">
-        <p className="mx-auto w-full max-w-6xl px-6 text-sm text-zinc-500">
+        <p className="mx-auto w-full max-w-6xl px-6 text-sm text-zinc-400">
           TokenCompass estimates costs from your inputs and published provider
           pricing. Verify quality and usage with your own evaluations before switching.
         </p>
