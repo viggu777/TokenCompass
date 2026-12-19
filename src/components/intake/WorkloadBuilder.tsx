@@ -68,6 +68,8 @@ export function WorkloadBuilder() {
   const [provenance, setProvenance] = useState<ProvenanceByLine>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<CostEngineResult | null>(null);
+  const [savedSlug, setSavedSlug] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [draftLoaded, setDraftLoaded] = useState(false);
 
   // Load the saved draft once, after mount (avoids SSR/hydration mismatch).
@@ -96,6 +98,8 @@ export function WorkloadBuilder() {
       current.map((line) => (line.id === updated.id ? updated : line)),
     );
     setResult(null);
+    setSavedSlug(null);
+    setSavedNotice(null);
   }
 
   function addLine() {
@@ -168,7 +172,7 @@ export function WorkloadBuilder() {
     return problems;
   }
 
-  function handleCalculate() {
+  async function handleCalculate() {
     const missing = missingProvenanceErrors();
     if (missing.length > 0) {
       setErrors(missing);
@@ -188,7 +192,10 @@ export function WorkloadBuilder() {
     }
     try {
       setErrors([]);
-      setResult(computeReport(validated.data.lines));
+      const outcome = await computeReport(validated.data.lines);
+      setResult(outcome.result);
+      setSavedSlug(outcome.slug);
+      setSavedNotice(outcome.notice);
       requestAnimationFrame(() => scrollToId("results"));
     } catch (error) {
       setErrors([
@@ -285,7 +292,18 @@ export function WorkloadBuilder() {
         </div>
       </section>
 
-      {result ? <ResultsDashboard result={result} /> : null}
+      {savedNotice && result ? (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-200"
+        >
+          {savedNotice}
+        </p>
+      ) : null}
+
+      {result ? (
+        <ResultsDashboard result={result} savedSlug={savedSlug} />
+      ) : null}
     </div>
   );
 }

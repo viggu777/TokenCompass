@@ -1,4 +1,6 @@
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
+import { LeadCaptureForm } from "./LeadCaptureForm";
+import { ShareReport } from "./ShareReport";
 import { getCatalogModelById } from "@/lib/catalog/models";
 import { PROVIDERS } from "@/lib/domain/constants";
 import type { CostEngineResult } from "@/lib/engine/costEngine";
@@ -38,7 +40,13 @@ const LEVER_COLORS = [
  * Results view (Prompt 7). Renders engine output verbatim — this component
  * performs no pricing or recommendation math of its own.
  */
-export function ResultsDashboard({ result }: { result: CostEngineResult }) {
+export function ResultsDashboard({
+  result,
+  savedSlug = null,
+}: {
+  result: CostEngineResult;
+  savedSlug?: string | null;
+}) {
   const savings = result.monthlySavingsUsd;
   const leverEntries = LEVER_LABELS.map(([key, label], index) => ({
     key,
@@ -85,6 +93,13 @@ export function ResultsDashboard({ result }: { result: CostEngineResult }) {
           </p>
         </div>
       </div>
+
+      {savedSlug ? (
+        <>
+          <ShareReport path={`/report/${savedSlug}`} />
+          <LeadCaptureForm slug={savedSlug} />
+        </>
+      ) : null}
 
       <div
         className="mt-6 rounded-xl border border-zinc-300 p-5 dark:border-zinc-700"

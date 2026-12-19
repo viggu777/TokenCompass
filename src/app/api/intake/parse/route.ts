@@ -1,5 +1,12 @@
 import { findCatalogModel } from "@/lib/catalog/models";
 import { IntakeError, parseWorkloadDescription } from "@/lib/intake/groq";
+import { hashClientIp } from "@/lib/security/hash";
+import {
+  getSupabaseConfig,
+  rpcCheckRateLimit,
+  rpcReconcileLlmBudget,
+  rpcReserveLlmBudget,
+} from "@/lib/supabase/rest";
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/lib/validation/api";
 import { extractionRequestSchema } from "@/lib/validation/extraction";
 import type { ExtractionResponse } from "@/lib/validation/extraction";
@@ -8,20 +15,15 @@ import type { ExtractionResponse } from "@/lib/validation/extraction";
  * POST /api/intake/parse — the ONLY LLM-backed endpoint.
  *
  * Bounds: 4,000-char input (Zod), 12s provider timeout, 1,200-token output
- * cap, per-IP in-memory rate limit, and a daily spend reservation against
- * LLM_DAILY_BUDGET_USD (default $5). The in-memory counters are a
- * single-instance safeguard for now; Prompt 9 replaces them with atomic
- * Supabase reservations (documented TODO there). Every failure returns a
- * predictable error envelope so the client can fall back to manual entry.
+ * cap. Abuse protection uses atomic Supabase RPCs when configured
+ * (hashed-IP rate limit + daily budget reservation/reconciliation);
+ * in-memory counters are the local-dev fallback only. If the DB path is
+ * configured but unavailable, AI intake fails closed with a clear message
+ * while manual entry keeps working (ARCHITECTURE.md section 9).
  */
-// No route segment config: POST handlers are never statically cached, and
-// Next 16 cacheComponents rejects both `dynamic` and `runtime` exports here
-// (the default Node.js runtime is used).
-
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const rateWindows = new Map<string, { count: number; windowStart: number }>();
-
 const dailyBudget = { day: "", spentUsd: 0 };
 
 function dailyCapUsd(): number {
@@ -29,14 +31,13 @@ function dailyCapUsd(): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 5;
 }
 
-function clientKey(request: Request): string {
-  // NOTE (Prompt 9): forwarded headers are only trustworthy behind the
-  // deployment proxy (Vercel). The atomic DB replacement will revisit this.
+function clientIp(request: Request): string {
+  // Trusted proxy (Vercel) assumption; revisit if deployed elsewhere.
   const forwarded = request.headers.get("x-forwarded-for");
   return forwarded?.split(",")[0]?.trim() || "unknown";
 }
 
-function checkRateLimit(key: string): boolean {
+function checkRateLimitInMemory(key: string): boolean {
   const now = Date.now();
   const entry = rateWindows.get(key);
   if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
@@ -47,31 +48,40 @@ function checkRateLimit(key: string): boolean {
   return entry.count <= RATE_LIMIT_MAX;
 }
 
-function reserveBudget(textLength: number): number | null {
+function reserveInMemory(textLength: number): number | null {
   const today = new Date().toISOString().slice(0, 10);
   if (dailyBudget.day !== today) {
     dailyBudget.day = today;
     dailyBudget.spentUsd = 0;
   }
-  const modelId = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
-  const catalogModel = findCatalogModel("groq", modelId);
-  const inputRate = catalogModel?.inputPer1MUsd ?? 0.17;
-  const outputRate = catalogModel?.outputPer1MUsd ?? 0.36;
-  // Conservative reserve: ~4 chars/token input bound + max output tokens.
-  const reserve =
-    ((textLength / 4) * inputRate + 1_200 * outputRate) / 1_000_000;
-  if (dailyBudget.spentUsd + reserve > dailyCapUsd()) {
-    return null;
-  }
+  const reserve = estimateReserveUsd(textLength);
+  if (dailyBudget.spentUsd + reserve > dailyCapUsd()) return null;
   dailyBudget.spentUsd += reserve;
   return reserve;
 }
 
-function reconcileBudget(reserve: number, actualCostUsd: number): void {
-  dailyBudget.spentUsd = Math.max(
-    0,
-    dailyBudget.spentUsd - reserve + actualCostUsd,
-  );
+function reconcileInMemory(reserve: number, actualCostUsd: number): void {
+  dailyBudget.spentUsd = Math.max(0, dailyBudget.spentUsd - reserve + actualCostUsd);
+}
+
+function modelRates(): { input: number; output: number } {
+  const modelId = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
+  const catalogModel = findCatalogModel("groq", modelId);
+  return {
+    input: catalogModel?.inputPer1MUsd ?? 0.17,
+    output: catalogModel?.outputPer1MUsd ?? 0.36,
+  };
+}
+
+function estimateReserveUsd(textLength: number): number {
+  const { input, output } = modelRates();
+  // ~4 chars/token input bound + max output tokens.
+  return ((textLength / 4) * input + 1_200 * output) / 1_000_000;
+}
+
+function actualCostUsd(promptTokens: number, completionTokens: number): number {
+  const { input, output } = modelRates();
+  return (promptTokens * input + completionTokens * output) / 1_000_000;
 }
 
 function errorResponse(
@@ -88,23 +98,11 @@ function errorResponse(
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!checkRateLimit(clientKey(request))) {
-    return errorResponse(
-      429,
-      "RATE_LIMITED",
-      "Too many AI intake requests. Please wait a few minutes or use the manual form below.",
-    );
-  }
-
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return errorResponse(
-      400,
-      "VALIDATION_ERROR",
-      "Request body must be valid JSON.",
-    );
+    return errorResponse(400, "VALIDATION_ERROR", "Request body must be valid JSON.");
   }
 
   const parsed = extractionRequestSchema.safeParse(rawBody);
@@ -114,32 +112,96 @@ export async function POST(request: Request): Promise<Response> {
     ]);
   }
 
-  const reserve = reserveBudget(parsed.data.text.length);
-  if (reserve === null) {
+  const supabase = getSupabaseConfig();
+  const reserveUsd = estimateReserveUsd(parsed.data.text.length);
+  let budgetRequestId: string | null = null;
+  let memoryReserve: number | null = null;
+
+  // --- Rate limit ---
+  try {
+    let allowed: boolean;
+    if (supabase) {
+      allowed = await rpcCheckRateLimit(
+        supabase,
+        hashClientIp(clientIp(request)),
+        "intake_parse",
+        900,
+        RATE_LIMIT_MAX,
+      );
+    } else {
+      allowed = checkRateLimitInMemory(clientIp(request));
+    }
+    if (!allowed) {
+      return errorResponse(
+        429,
+        "RATE_LIMITED",
+        "Too many AI intake requests. Please wait a few minutes or use the manual form below.",
+      );
+    }
+  } catch {
     return errorResponse(
       503,
-      "LLM_BUDGET_EXHAUSTED",
-      "AI intake is temporarily unavailable because today's usage cap was reached. Manual workload entry below works without it.",
+      "LLM_UNAVAILABLE",
+      "AI intake protection is unavailable right now. Manual entry below works without it.",
     );
   }
 
+  // --- Daily budget reservation ---
+  try {
+    if (supabase) {
+      budgetRequestId = crypto.randomUUID();
+      const reserved = await rpcReserveLlmBudget(
+        supabase,
+        budgetRequestId,
+        reserveUsd,
+        dailyCapUsd(),
+      );
+      if (!reserved) {
+        return errorResponse(
+          503,
+          "LLM_BUDGET_EXHAUSTED",
+          "AI intake is temporarily unavailable because today's usage cap was reached. Manual workload entry below works without it.",
+        );
+      }
+    } else {
+      memoryReserve = reserveInMemory(parsed.data.text.length);
+      if (memoryReserve === null) {
+        return errorResponse(
+          503,
+          "LLM_BUDGET_EXHAUSTED",
+          "AI intake is temporarily unavailable because today's usage cap was reached. Manual workload entry below works without it.",
+        );
+      }
+    }
+  } catch {
+    return errorResponse(
+      503,
+      "LLM_UNAVAILABLE",
+      "AI intake protection is unavailable right now. Manual entry below works without it.",
+    );
+  }
+
+  const releaseReserve = async (actualUsd: number) => {
+    try {
+      if (supabase && budgetRequestId) {
+        await rpcReconcileLlmBudget(supabase, budgetRequestId, actualUsd);
+      } else if (memoryReserve !== null) {
+        reconcileInMemory(memoryReserve, actualUsd);
+      }
+    } catch {
+      // Reconciliation failure must not break the user response; the
+      // reservation expires with the daily bucket regardless.
+    }
+  };
+
   try {
     const { data, usage } = await parseWorkloadDescription(parsed.data.text);
-    const modelId = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
-    const catalogModel = findCatalogModel("groq", modelId);
-    const actualCostUsd =
-      ((usage.promptTokens * (catalogModel?.inputPer1MUsd ?? 0.17)) +
-        usage.completionTokens * (catalogModel?.outputPer1MUsd ?? 0.36)) /
-      1_000_000;
-    reconcileBudget(reserve, actualCostUsd);
+    await releaseReserve(actualCostUsd(usage.promptTokens, usage.completionTokens));
 
-    const body: ApiSuccessResponse<ExtractionResponse> = {
-      ok: true,
-      data,
-    };
+    const body: ApiSuccessResponse<ExtractionResponse> = { ok: true, data };
     return Response.json(body);
   } catch (error) {
-    reconcileBudget(reserve, 0);
+    await releaseReserve(0);
     if (error instanceof IntakeError) {
       const status = error.code === "VALIDATION_ERROR" ? 400 : 503;
       return errorResponse(status, error.code, error.message);
