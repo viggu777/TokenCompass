@@ -9,6 +9,7 @@ import {
   isEligibleForQuality,
   type TierPlacement,
 } from "../catalog/tiers";
+import type { ProviderId } from "../domain/constants";
 import type {
   QualityRequirement,
   TaskType,
@@ -83,7 +84,7 @@ export interface ModelAlternative {
 
 export interface LineCostResult {
   lineId: string;
-  providerId: string;
+  providerId: ProviderId;
   modelId: string;
   currentCatalogModelId: string;
   selectedCatalogModelId: string;
