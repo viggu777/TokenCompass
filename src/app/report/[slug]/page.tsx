@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { PublicReportView } from "@/components/report/PublicReportView";
 import { getReportBySlug, getSupabaseConfig } from "@/lib/supabase/rest";
 import {
@@ -42,7 +43,25 @@ export async function generateMetadata({
   };
 }
 
-export default async function ReportPage({
+export default function ReportPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-20" aria-busy="true">
+          <p className="text-fog">Loading report…</p>
+        </main>
+      }
+    >
+      <ReportContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ReportContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
