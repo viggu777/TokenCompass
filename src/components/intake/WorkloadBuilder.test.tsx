@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkloadBuilder } from "./WorkloadBuilder";
 
 beforeEach(() => {
@@ -9,6 +9,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe("WorkloadBuilder", () => {
@@ -60,6 +61,72 @@ describe("WorkloadBuilder", () => {
 
     const requestsInput = await screen.findByLabelText(/monthly requests/i);
     expect((requestsInput as HTMLInputElement).value).toBe("12345");
+  });
+
+  it("AI draft with missing fields: friendly errors, edits clear badges, then calculates", async () => {
+    const missing = { value: null, origin: "missing" };
+    const extraction = {
+      schemaVersion: "1.0.0",
+      lines: [
+        {
+          providerId: { value: "openai", origin: "explicit" },
+          modelId: missing,
+          requestsPerMonth: { value: 40_000, origin: "explicit" },
+          averageInputTokens: missing,
+          averageOutputTokens: missing,
+          taskType: { value: "chat", origin: "explicit" },
+          qualityRequirement: missing,
+          repeatedPrefixShare: missing,
+          batchEligibleShare: missing,
+        },
+      ],
+      warnings: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) => ({
+        ok: true,
+        json: async () =>
+          String(input).includes("intake")
+            ? { ok: true, data: extraction }
+            : { ok: false, error: { code: "X", message: "no save" } },
+      })),
+    );
+
+    render(<WorkloadBuilder />);
+    fireEvent.change(
+      screen.getByLabelText(/your llm workload, in your own words/i),
+      { target: { value: "support bot, 40k chats a month" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /extract workload/i }));
+
+    const requestsInput = await screen.findByLabelText(/monthly requests/i);
+    expect((requestsInput as HTMLInputElement).value).toBe("40000");
+
+    // Calculate too early: friendly labels, no raw field names, and no
+    // blocking errors for quality/share defaults.
+    fireEvent.click(screen.getByRole("button", { name: /calculate my costs/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/Current model/);
+    expect(alert.textContent).toMatch(/Average input tokens/);
+    expect(alert.textContent).not.toMatch(/modelId|qualityRequirement/);
+
+    // Fill the missing core fields — each edit confirms that field.
+    const modelSelect = screen.getByLabelText(
+      /current model/i,
+    ) as HTMLSelectElement;
+    fireEvent.change(modelSelect, {
+      target: { value: modelSelect.options[1]?.value },
+    });
+    fireEvent.change(screen.getByLabelText(/avg input tokens/i), {
+      target: { value: "1200" },
+    });
+    fireEvent.change(screen.getByLabelText(/avg output tokens/i), {
+      target: { value: "300" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /calculate my costs/i }));
+    expect(await screen.findByText(/your estimated savings/i)).toBeTruthy();
   });
 
   it("calculates and shows results for a valid manual workload", async () => {

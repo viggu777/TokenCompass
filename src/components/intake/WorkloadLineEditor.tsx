@@ -35,7 +35,7 @@ interface WorkloadLineEditorProps {
   provenance?: Partial<Record<string, FieldOrigin>>;
   canRemove: boolean;
   canDuplicate: boolean;
-  onChange: (line: WorkloadLine) => void;
+  onChange: (line: WorkloadLine, changedFields: string[]) => void;
   onRemove: () => void;
   onDuplicate: () => void;
 }
@@ -54,7 +54,9 @@ export function WorkloadLineEditor({
   const models = getCatalogModelsByProvider(line.providerId);
 
   function update(patch: Partial<WorkloadLine>) {
-    onChange({ ...line, ...patch });
+    // Report which fields the user touched so the builder can clear their
+    // AI provenance badges — editing a "missing" field confirms it.
+    onChange({ ...line, ...patch }, Object.keys(patch));
   }
 
   function setNumber(field: keyof WorkloadLine, raw: string) {

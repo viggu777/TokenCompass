@@ -68,9 +68,12 @@ function draftToWorkloadLines(
       id,
       providerId,
       modelId: draft.modelId.value ?? firstModelId,
-      requestsPerMonth: draft.requestsPerMonth.value ?? 0,
-      averageInputTokens: draft.averageInputTokens.value ?? 0,
-      averageOutputTokens: draft.averageOutputTokens.value ?? 0,
+      // Missing numbers show editable placeholders (same defaults as a
+      // manual line); provenance stays "missing" and blocks calculation
+      // until the user edits the field, so nothing is silently invented.
+      requestsPerMonth: draft.requestsPerMonth.value ?? 1_000,
+      averageInputTokens: draft.averageInputTokens.value ?? 500,
+      averageOutputTokens: draft.averageOutputTokens.value ?? 200,
       taskType: draft.taskType.value ?? "chat",
       qualityRequirement: draft.qualityRequirement.value ?? "good_enough",
       repeatedPrefixShare: draft.repeatedPrefixShare.value ?? 0,
@@ -107,7 +110,7 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
       const { lines, provenance } = draftToWorkloadLines(payload.data);
       onDraft(lines, provenance);
       setNotice(
-        "Review the extracted values below. Fields marked Inferred or Missing need your confirmation before calculation.",
+        "Review the extracted values below. Fill any field still marked Missing (model and token counts) — editing it confirms it. Quality and share defaults shown are fine to adjust or leave.",
       );
     } catch {
       setNotice(

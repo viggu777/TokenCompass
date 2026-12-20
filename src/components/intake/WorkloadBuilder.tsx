@@ -93,10 +93,23 @@ export function WorkloadBuilder() {
     }
   }, [lines, draftLoaded]);
 
-  function updateLine(updated: WorkloadLine) {
+  function updateLine(updated: WorkloadLine, changedFields: string[] = []) {
     setLines((current) =>
       current.map((line) => (line.id === updated.id ? updated : line)),
     );
+    // Editing a field confirms it: drop its provenance badge so a field
+    // that was "missing" in the AI description stops blocking calculation
+    // once the user has entered a real value.
+    if (changedFields.length > 0) {
+      setProvenance((current) => {
+        const fields = current[updated.id];
+        if (!fields) return current;
+        const nextFields = { ...fields };
+        for (const field of changedFields) delete nextFields[field];
+        return { ...current, [updated.id]: nextFields };
+      });
+    }
+    setErrors([]);
     setResult(null);
     setSavedSlug(null);
     setSavedNotice(null);
@@ -156,20 +169,59 @@ export function WorkloadBuilder() {
     requestAnimationFrame(() => scrollToId("manual"));
   }
 
+  // Core cost inputs must come from the user when AI could not find them.
+  // Quality/share fields have safe displayed defaults (good_enough, 0%)
+  // that the user has just reviewed on screen, so they never block.
+  const BLOCKING_FIELDS = [
+    "providerId",
+    "modelId",
+    "requestsPerMonth",
+    "averageInputTokens",
+    "averageOutputTokens",
+    "taskType",
+  ] as const;
+
+  const FIELD_LABELS: Record<string, string> = {
+    providerId: "Current provider",
+    modelId: "Current model",
+    requestsPerMonth: "Monthly requests",
+    averageInputTokens: "Average input tokens",
+    averageOutputTokens: "Average output tokens",
+    taskType: "Task type",
+    qualityRequirement: "Quality requirement",
+    repeatedPrefixShare: "Repeated prefix share",
+    batchEligibleShare: "Batch-eligible share",
+  };
+
   function missingProvenanceErrors(): string[] {
     const problems: string[] = [];
     lines.forEach((line, index) => {
       const fields = provenance[line.id];
       if (!fields) return;
-      for (const [field, origin] of Object.entries(fields)) {
-        if (origin === "missing") {
+      for (const field of BLOCKING_FIELDS) {
+        if (fields[field] === "missing") {
           problems.push(
-            `Line ${index + 1}: "${field}" was not found in your description — please enter it.`,
+            `Line ${index + 1}: ${FIELD_LABELS[field]} — not in your description. Please enter or confirm it above.`,
           );
         }
       }
     });
     return problems;
+  }
+
+  function friendlyIssue(path: readonly PropertyKey[], message: string): string {
+    const [first, second] = path;
+    if (typeof first === "number" && typeof second === "string") {
+      const label = FIELD_LABELS[second];
+      if (label) return `Line ${first + 1}: ${label} — ${message}`;
+    }
+    if (typeof first === "string" && first === "lines" && typeof second === "number") {
+      const third = path[2];
+      const label = typeof third === "string" ? FIELD_LABELS[third] : undefined;
+      if (label) return `Line ${second + 1}: ${label} — ${message}`;
+    }
+    const joined = path.join(".");
+    return joined ? `${joined}: ${message}` : message;
   }
 
   async function handleCalculate() {
@@ -179,13 +231,26 @@ export function WorkloadBuilder() {
       setResult(null);
       return;
     }
+    // Accept reviewed defaults for non-blocking missing fields.
+    setProvenance((current) => {
+      const next = { ...current };
+      for (const line of lines) {
+        const fields = next[line.id];
+        if (!fields) continue;
+        const cleaned = { ...fields };
+        delete cleaned.qualityRequirement;
+        delete cleaned.repeatedPrefixShare;
+        delete cleaned.batchEligibleShare;
+        next[line.id] = cleaned;
+      }
+      return next;
+    });
     const validated = reviewedWorkloadSchema.safeParse({ lines });
     if (!validated.success) {
       setErrors(
-        validated.error.issues.map((issue) => {
-          const path = issue.path.join(".");
-          return path ? `${path}: ${issue.message}` : issue.message;
-        }),
+        validated.error.issues.map((issue) =>
+          friendlyIssue(issue.path, issue.message),
+        ),
       );
       setResult(null);
       return;
