@@ -137,7 +137,7 @@ describe("WorkloadBuilder", () => {
     // only that field's error — re-picking the same dropdown option
     // fires no change event, so this button is the way to confirm it.
     fireEvent.click(
-      screen.getByRole("button", { name: /use shown value for current model/i }),
+      screen.getByRole("button", { name: /confirm shown value for modelId/i }),
     );
     expect(screen.queryAllByText(/not in your description/i)).toHaveLength(2);
 

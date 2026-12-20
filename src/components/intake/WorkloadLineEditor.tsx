@@ -93,7 +93,7 @@ export function WorkloadLineEditor({
         {origin === "missing" && onConfirmField ? (
           <button
             type="button"
-            aria-label={`Use shown value for ${text}`}
+            aria-label={`Confirm shown value for ${field}`}
             onClick={(e) => {
               e.preventDefault();
               onConfirmField(field);
