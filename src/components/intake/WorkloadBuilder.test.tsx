@@ -106,9 +106,17 @@ describe("WorkloadBuilder", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /extract workload/i }));
 
-    const requestsInput = await screen.findByLabelText(/monthly requests/i);
+    await screen.findByLabelText(/monthly requests/i);
+    // The AI draft replaces the line (new id), so re-query the input on
+    // every poll instead of holding a reference to the old DOM node.
     await waitFor(() =>
-      expect((requestsInput as HTMLInputElement).value).toBe("40000"),
+      expect(
+        (
+          screen.getByLabelText(
+            /monthly requests/i,
+          ) as HTMLInputElement
+        ).value,
+      ).toBe("40000"),
     );
 
     // Calculate too early: friendly labels, no raw field names, and no
