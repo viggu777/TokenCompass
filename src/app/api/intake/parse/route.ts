@@ -1,5 +1,9 @@
 import { findCatalogModel } from "@/lib/catalog/models";
-import { IntakeError, parseWorkloadDescription } from "@/lib/intake/groq";
+import {
+  INTAKE_MAX_OUTPUT_TOKENS,
+  IntakeError,
+  parseWorkloadDescription,
+} from "@/lib/intake/groq";
 import { hashClientIp } from "@/lib/security/hash";
 import {
   getSupabaseConfig,
@@ -14,7 +18,7 @@ import type { ExtractionResponse } from "@/lib/validation/extraction";
 /**
  * POST /api/intake/parse — the ONLY LLM-backed endpoint.
  *
- * Bounds: 4,000-char input (Zod), 12s provider timeout, 1,200-token output
+ * Bounds: 4,000-char input (Zod), 12s provider timeout, 4,000-token output
  * cap. Abuse protection uses atomic Supabase RPCs when configured
  * (hashed-IP rate limit + daily budget reservation/reconciliation);
  * in-memory counters are the local-dev fallback only. If the DB path is
@@ -76,7 +80,7 @@ function modelRates(): { input: number; output: number } {
 function estimateReserveUsd(textLength: number): number {
   const { input, output } = modelRates();
   // ~4 chars/token input bound + max output tokens.
-  return ((textLength / 4) * input + 1_200 * output) / 1_000_000;
+  return ((textLength / 4) * input + INTAKE_MAX_OUTPUT_TOKENS * output) / 1_000_000;
 }
 
 function actualCostUsd(promptTokens: number, completionTokens: number): number {

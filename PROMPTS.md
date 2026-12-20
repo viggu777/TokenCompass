@@ -63,10 +63,12 @@ Implemented in code as `EXTRACTION_JSON_SCHEMA` in
   server-side; a final check rejects provider/model pairs that are not in
   the verified catalog. Any layer failing returns a predictable error and
   the manual form — the tool works fully with AI off.
-- **Bounded cost/latency.** One call, no retries, 12-second timeout,
-  1,200 max output tokens, temperature 0, plus per-IP rate limiting and a
-  daily spend cap enforced in the route (atomic DB reservation lands with
-  lead capture in Prompt 9).
+- **Bounded cost/latency.** One call (plus exactly one retry when the
+  provider itself rejects the generation with HTTP 400 — observed
+  intermittently when the reasoning model exhausted a smaller output
+  cap), 12-second timeout, 4,000 max output tokens, temperature 0, plus
+  per-IP rate limiting and a daily spend cap enforced in the route with
+  atomic DB reservation.
 
 ## Worked examples (expected behaviour)
 

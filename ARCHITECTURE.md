@@ -254,11 +254,11 @@ Proposed initial limits (make them environment-configurable and document final v
 |---|---|
 | Plain-English input | 4,000 characters maximum |
 | Groq request timeout | 12 seconds; abort on timeout |
-| Model output | Strict JSON schema and a low output-token ceiling (proposed 1,200 tokens) |
+| Model output | Strict JSON schema and a 4,000-token output ceiling (raised from 1,200 after the reasoning model intermittently exhausted the smaller cap and the provider returned HTTP 400) |
 | Parse rate limit | 5 requests per IP per 15 minutes, plus a daily per-IP ceiling |
 | Lead form | 3 submissions per IP per hour; validate email; prevent repeated submissions for the same report/email |
 | Daily LLM budget | Hard application-side reservation cap of **$5 USD/day**; reject new LLM calls when exhausted and keep manual entry available |
-| Retry policy | No automatic retry for failed parse requests in the MVP; user can retry manually after seeing the error |
+| Retry policy | Exactly one automatic retry only when the provider rejects the generation with HTTP 400 (provider-side JSON validation failure); all other failures fall back to manual entry with no retry |
 
 The daily budget must be reserved atomically before the provider call and reconciled against returned token usage afterward. Failed or timed-out calls should release unused reservation safely. Configure a provider-side spend/usage limit as an additional safeguard when the provider account supports it; the application-side $5 cap is still mandatory. A budget-exhausted response should return a clear message and the manual form, not a server error.
 

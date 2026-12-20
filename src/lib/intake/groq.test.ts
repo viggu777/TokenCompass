@@ -99,6 +99,41 @@ describe("parseWorkloadDescription", () => {
     ).rejects.toMatchObject({ code: "LLM_UNAVAILABLE" });
   });
 
+  it("retries exactly once when the provider rejects generation with HTTP 400", async () => {
+    const rejected = {
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { code: "json_validate_failed" } }),
+    } as unknown as Response;
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(rejected)
+      .mockResolvedValueOnce(groqResponse(validExtraction));
+    const result = await parseWorkloadDescription("40k chats a month", {
+      apiKey: "test-key",
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(result.data.lines[0]?.requestsPerMonth.value).toBe(40_000);
+  });
+
+  it("fails closed when the provider keeps returning HTTP 400 after the retry", async () => {
+    const fetchFn = vi.fn(async () =>
+      ({
+        ok: false,
+        status: 400,
+        json: async () => ({ error: { code: "json_validate_failed" } }),
+      }) as unknown as Response,
+    );
+    await expect(
+      parseWorkloadDescription("anything", {
+        apiKey: "test-key",
+        fetchFn: fetchFn as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: "LLM_UNAVAILABLE" });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
   it("maps provider network failures and timeouts to a safe fallback error", async () => {
     const networkFail = vi.fn(async () => {
       throw new TypeError("fetch failed");

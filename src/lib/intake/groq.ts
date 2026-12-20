@@ -120,15 +120,26 @@ const GROQ_CHAT_COMPLETIONS_URL =
   "https://api.groq.com/openai/v1/chat/completions";
 export const DEFAULT_INTAKE_TIMEOUT_MS = 12_000;
 export const DEFAULT_INTAKE_MODEL = "openai/gpt-oss-20b";
+/**
+ * Output ceiling. gpt-oss is a reasoning model: its internal reasoning
+ * tokens count against this cap, and at 1,200 the provider intermittently
+ * returned HTTP 400 (json_validate_failed) with an empty generation.
+ * 4,000 worst-case output tokens cost ~$0.0014 at catalog rates, still
+ * bounded by the $5/day budget reservation in the intake route.
+ */
+export const INTAKE_MAX_OUTPUT_TOKENS = 4_000;
 
 function unavailable(message: string): IntakeError {
   return new IntakeError("LLM_UNAVAILABLE", message);
 }
 
 /**
- * Call Groq once with strict JSON-schema output, validate the result, and
+ * Call Groq with strict JSON-schema output, validate the result, and
  * return the extraction draft plus token usage for budget accounting.
- * Never retries automatically; the user can retry manually.
+ * Retries exactly once when the provider itself rejects the generation
+ * with HTTP 400 (observed intermittently with reasoning models whose
+ * empty/invalid generation fails provider-side JSON validation); every
+ * other failure fails closed to manual entry with no retry.
  */
 export async function parseWorkloadDescription(
   text: string,
@@ -144,45 +155,52 @@ export async function parseWorkloadDescription(
   const fetchFn = deps.fetchFn ?? fetch;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_INTAKE_TIMEOUT_MS;
 
-  let response: Response;
-  try {
-    response = await fetchFn(GROQ_CHAT_COMPLETIONS_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+  const requestBody = JSON.stringify({
+    model,
+    messages: [
+      { role: "system", content: INTAKE_SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: `Extract workload lines from this description:\n\n${text}`,
       },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: INTAKE_SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: `Extract workload lines from this description:\n\n${text}`,
-          },
-        ],
-        temperature: 0,
-        max_tokens: 1_200,
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: "workload_extraction",
-            strict: true,
-            schema: EXTRACTION_JSON_SCHEMA,
-          },
+    ],
+    temperature: 0,
+    max_tokens: INTAKE_MAX_OUTPUT_TOKENS,
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "workload_extraction",
+        strict: true,
+        schema: EXTRACTION_JSON_SCHEMA,
+      },
+    },
+  });
+
+  let response: Response;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      response = await fetchFn(GROQ_CHAT_COMPLETIONS_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
         },
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    if (error instanceof Error && error.name === "TimeoutError") {
+        body: requestBody,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw unavailable(
+          "AI intake timed out. Please check the values manually below, or try again.",
+        );
+      }
       throw unavailable(
-        "AI intake timed out. Please check the values manually below, or try again.",
+        "AI intake could not reach the extraction service. Manual entry below is unaffected.",
       );
     }
-    throw unavailable(
-      "AI intake could not reach the extraction service. Manual entry below is unaffected.",
-    );
+    // One retry only for provider-side generation rejection (HTTP 400);
+    // auth/rate/model errors (401/404/429/5xx) fail closed immediately.
+    if (response.ok || response.status !== 400 || attempt >= 1) break;
   }
 
   if (!response.ok) {
