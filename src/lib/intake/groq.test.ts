@@ -99,6 +99,32 @@ describe("parseWorkloadDescription", () => {
     ).rejects.toMatchObject({ code: "LLM_UNAVAILABLE" });
   });
 
+  it("normalizes inferred-with-null to missing and missing-with-value to inferred", async () => {
+    const mismatched = {
+      ...validExtraction,
+      lines: [
+        {
+          ...validExtraction.lines[0],
+          repeatedPrefixShare: { value: null, origin: "inferred" },
+          qualityRequirement: { value: "good_enough", origin: "missing" },
+        },
+      ],
+    };
+    const fetchFn = vi.fn(async () => groqResponse(mismatched));
+    const result = await parseWorkloadDescription("40k chats a month", {
+      apiKey: "test-key",
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    expect(result.data.lines[0]?.repeatedPrefixShare).toEqual({
+      value: null,
+      origin: "missing",
+    });
+    expect(result.data.lines[0]?.qualityRequirement).toEqual({
+      value: "good_enough",
+      origin: "inferred",
+    });
+  });
+
   it("retries exactly once when the provider rejects generation with HTTP 400", async () => {
     const rejected = {
       ok: false,

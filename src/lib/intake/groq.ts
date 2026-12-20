@@ -23,7 +23,7 @@ export const INTAKE_SYSTEM_PROMPT = `You extract LLM workload facts from a user'
 - modelId must be the exact provider API model ID only when the user named a specific model; otherwise missing.
 - taskType must be one of: chat, classification_extraction, summarisation, code_generation, rag_qa, agentic_multi_step.
 - qualityRequirement must be one of: must_stay_frontier, good_enough, cheapest_that_works.
-- repeatedPrefixShare and batchEligibleShare are fractions between 0 and 1; only set them when the description supports them (for example "long shared system prompt" supports inferred repeatedPrefixShare, "nightly job" supports inferred batchEligibleShare).
+- repeatedPrefixShare and batchEligibleShare are fractions between 0 and 1; only set them when the description supports them (for example "long shared system prompt" supports inferred repeatedPrefixShare, "nightly job" supports inferred batchEligibleShare). An inferred or explicit field must always carry a non-null value: if you cannot state a number, use missing with null instead of inferred with null.
 - Split genuinely different workloads into separate lines only when the description clearly describes them as separate workloads. When in doubt, use one line and add a warning.
 - Add warnings for ambiguity, missing required facts, or values the user must confirm.`;
 
@@ -129,6 +129,49 @@ export const DEFAULT_INTAKE_MODEL = "openai/gpt-oss-20b";
  */
 export const INTAKE_MAX_OUTPUT_TOKENS = 4_000;
 
+const EXTRACTION_FIELD_NAMES = [
+  "providerId",
+  "modelId",
+  "requestsPerMonth",
+  "averageInputTokens",
+  "averageOutputTokens",
+  "taskType",
+  "qualityRequirement",
+  "repeatedPrefixShare",
+  "batchEligibleShare",
+] as const;
+
+/**
+ * Repair provenance mismatches the strict JSON schema cannot express:
+ * models sometimes return { value: null, origin: "inferred" } (qualitative
+ * inference, no number) or { value: <v>, origin: "missing" }. Zod's
+ * discriminated union forbids both. Normalizing null+inferred to missing
+ * and valued+missing to inferred preserves the anti-fabrication invariant
+ * (no numbers are invented; valued fields stay visibly inferred for the
+ * user to review) while making valid extractions pass validation.
+ */
+export function normalizeExtraction(payload: unknown): unknown {
+  if (typeof payload !== "object" || payload === null) return payload;
+  const lines = (payload as { lines?: unknown }).lines;
+  if (!Array.isArray(lines)) return payload;
+  const normalizedLines = lines.map((line) => {
+    if (typeof line !== "object" || line === null) return line;
+    const record = { ...(line as Record<string, unknown>) };
+    for (const field of EXTRACTION_FIELD_NAMES) {
+      const raw = record[field];
+      if (typeof raw !== "object" || raw === null) continue;
+      const { value, origin } = raw as { value?: unknown; origin?: unknown };
+      if (value === null && origin !== "missing") {
+        record[field] = { value: null, origin: "missing" };
+      } else if (value !== undefined && value !== null && origin === "missing") {
+        record[field] = { value, origin: "inferred" };
+      }
+    }
+    return record;
+  });
+  return { ...(payload as Record<string, unknown>), lines: normalizedLines };
+}
+
 function unavailable(message: string): IntakeError {
   return new IntakeError("LLM_UNAVAILABLE", message);
 }
@@ -230,7 +273,9 @@ export async function parseWorkloadDescription(
     );
   }
 
-  const validated = extractionResponseSchema.safeParse(parsedJson);
+  const validated = extractionResponseSchema.safeParse(
+    normalizeExtraction(parsedJson),
+  );
   if (!validated.success) {
     throw unavailable(
       "AI intake output failed validation. Manual entry below is unaffected.",
