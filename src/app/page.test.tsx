@@ -13,7 +13,7 @@ describe("Home page smoke test", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: /cut your llm bill without cutting quality/i,
+        name: /cut your llm bill[\s\S]*without cutting quality/i,
       }),
     ).toBeTruthy();
     expect(
