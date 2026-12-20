@@ -68,6 +68,17 @@ create table if not exists public.llm_budget_reservations (
   created_at timestamptz not null default now()
 );
 
+-- Grants: tables created via SQL Editor are owned by postgres; the
+-- service_role (used only by our server) still needs explicit privileges.
+grant select, insert, update, delete
+  on public.reports, public.leads, public.security_counters,
+     public.llm_daily_budget, public.llm_budget_reservations
+  to service_role;
+
+grant execute on function public.check_rate_limit(text, text, integer, integer) to service_role;
+grant execute on function public.reserve_llm_budget(uuid, numeric, numeric) to service_role;
+grant execute on function public.reconcile_llm_budget(uuid, numeric) to service_role;
+
 -- Row Level Security: deny anon/authenticated entirely (no policies created).
 alter table public.reports enable row level security;
 alter table public.leads enable row level security;
