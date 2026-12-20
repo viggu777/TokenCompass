@@ -35,6 +35,8 @@ interface WorkloadLineEditorProps {
   provenance?: Partial<Record<string, FieldOrigin>>;
   /** Inline per-field error messages (shown only under the wrong field). */
   fieldErrors?: Partial<Record<string, string>>;
+  /** Confirm the currently shown value for a "missing" field as-is. */
+  onConfirmField?: (field: string) => void;
   canRemove: boolean;
   canDuplicate: boolean;
   onChange: (line: WorkloadLine, changedFields: string[]) => void;
@@ -47,6 +49,7 @@ export function WorkloadLineEditor({
   index,
   provenance,
   fieldErrors,
+  onConfirmField,
   canRemove,
   canDuplicate,
   onChange,
@@ -87,6 +90,19 @@ export function WorkloadLineEditor({
       <span className="flex flex-wrap items-center gap-2">
         <span>{text}</span>
         {origin ? <FieldOriginBadge origin={origin} /> : null}
+        {origin === "missing" && onConfirmField ? (
+          <button
+            type="button"
+            aria-label={`Use shown value for ${text}`}
+            onClick={(e) => {
+              e.preventDefault();
+              onConfirmField(field);
+            }}
+            className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200 transition hover:border-emerald-400/70 hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            ✓ Use this value
+          </button>
+        ) : null}
       </span>
     );
   }

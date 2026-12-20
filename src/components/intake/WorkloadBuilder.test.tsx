@@ -133,6 +133,14 @@ describe("WorkloadBuilder", () => {
       /"modelId"|qualityRequirement/,
     );
 
+    // Confirming the shown model value as-is (no value change) clears
+    // only that field's error — re-picking the same dropdown option
+    // fires no change event, so this button is the way to confirm it.
+    fireEvent.click(
+      screen.getByRole("button", { name: /use shown value for current model/i }),
+    );
+    expect(screen.queryAllByText(/not in your description/i)).toHaveLength(2);
+
     // Fill the missing core fields — each edit confirms that field.
     const modelSelect = screen.getByLabelText(
       /current model/i,

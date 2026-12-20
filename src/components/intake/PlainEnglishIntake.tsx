@@ -110,7 +110,7 @@ export function PlainEnglishIntake({ onDraft }: PlainEnglishIntakeProps) {
       const { lines, provenance } = draftToWorkloadLines(payload.data);
       onDraft(lines, provenance);
       setNotice(
-        "Review the extracted values below. Fill any field still marked Missing (model and token counts) — editing it confirms it. Quality and share defaults shown are fine to adjust or leave.",
+        "Review the extracted values below. For any field still marked Missing, either enter a value or click ✓ Use this value if the shown value is already correct. Quality and share defaults shown are fine to adjust or leave.",
       );
     } catch {
       setNotice(

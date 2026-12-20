@@ -127,6 +127,26 @@ export function WorkloadBuilder() {
     setSavedNotice(null);
   }
 
+  // "Use this value": confirm the shown value as-is (e.g. a dropdown whose
+  // correct option is already selected — picking it again fires no change
+  // event, so editing alone could never clear the Missing badge).
+  function confirmField(lineId: string, field: string) {
+    setProvenance((current) => {
+      const fields = current[lineId];
+      if (!fields) return current;
+      const nextFields = { ...fields };
+      delete nextFields[field];
+      return { ...current, [lineId]: nextFields };
+    });
+    setFieldErrors((current) => {
+      const fields = current[lineId];
+      if (!fields) return current;
+      const nextFields = { ...fields };
+      delete nextFields[field];
+      return { ...current, [lineId]: nextFields };
+    });
+  }
+
   function addLine() {
     if (lines.length >= LIMITS.MAX_WORKLOAD_LINES) {
       setErrors([
@@ -380,6 +400,7 @@ export function WorkloadBuilder() {
               index={index}
               provenance={provenance[line.id]}
               fieldErrors={fieldErrors[line.id]}
+              onConfirmField={(field) => confirmField(line.id, field)}
               canRemove={lines.length > 1}
               canDuplicate={lines.length < LIMITS.MAX_WORKLOAD_LINES}
               onChange={updateLine}
