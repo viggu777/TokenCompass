@@ -102,7 +102,7 @@ describe("WorkloadBuilder", () => {
       })),
     );
 
-    render(<WorkloadBuilder />);
+    const { container } = render(<WorkloadBuilder />);
     fireEvent.change(
       screen.getByLabelText(/your llm workload, in your own words/i),
       { target: { value: "support bot, 40k chats a month" } },
@@ -148,12 +148,16 @@ describe("WorkloadBuilder", () => {
     fireEvent.change(modelSelect, {
       target: { value: modelSelect.options[1]?.value },
     });
-    fireEvent.change(screen.getByLabelText(/avg input tokens/i), {
-      target: { value: "1200" },
-    });
-    fireEvent.change(screen.getByLabelText(/avg output tokens/i), {
-      target: { value: "300" },
-    });
+    // Token inputs are queried by id suffix: the inline "Use this value"
+    // button sits inside their labels, making label-text queries ambiguous.
+    fireEvent.change(
+      container.querySelector('input[id$="-input-tokens"]') as HTMLElement,
+      { target: { value: "1200" } },
+    );
+    fireEvent.change(
+      container.querySelector('input[id$="-output-tokens"]') as HTMLElement,
+      { target: { value: "300" } },
+    );
     // Inline errors clear as soon as their field is edited.
     expect(screen.queryAllByText(/not in your description/i)).toHaveLength(0);
 
