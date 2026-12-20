@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkloadBuilder } from "./WorkloadBuilder";
 
@@ -101,7 +107,9 @@ describe("WorkloadBuilder", () => {
     fireEvent.click(screen.getByRole("button", { name: /extract workload/i }));
 
     const requestsInput = await screen.findByLabelText(/monthly requests/i);
-    expect((requestsInput as HTMLInputElement).value).toBe("40000");
+    await waitFor(() =>
+      expect((requestsInput as HTMLInputElement).value).toBe("40000"),
+    );
 
     // Calculate too early: friendly labels, no raw field names, and no
     // blocking errors for quality/share defaults.
