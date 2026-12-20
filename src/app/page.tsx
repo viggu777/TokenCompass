@@ -28,23 +28,23 @@ const WORKED_EXAMPLE = runCostEngine([
 const FAQS = [
   {
     q: "Is my data stored?",
-    a: "Your draft stays in your own browser (localStorage) so a refresh does not lose it. Saved reports store only models, volumes and savings — never your email or company details.",
+    a: "Your draft stays only in this browser (localStorage). A description you send for AI extraction is processed over HTTPS and is not stored in your report. Saved reports contain models, volumes and savings only — never your email or company. If you submit the optional email form, that email is stored privately to send your report link and is never shown publicly.",
   },
   {
-    q: "How accurate is this?",
-    a: "As accurate as your inputs and published list prices. Every price traces to an official provider page with a checked date; validate quality with your own evals before switching.",
+    q: "How accurate are the savings estimates?",
+    a: "They are estimates from your inputs and published list prices, each traced to an official pricing page with a checked date. Your token averages are usually the biggest source of error, and quality tiers are judgments from public evidence (MODEL_TIERS.md), not guarantees — validate with your own evaluations before switching.",
   },
   {
-    q: "Which providers and models are covered?",
-    a: "18 models across 6 providers — OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, and Groq-hosted open-weight models — flagship, mid-tier and economy per provider.",
+    q: "Which LLM providers and models are supported?",
+    a: "18 models across OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, and Groq-hosted open-weight models — flagship, mid-tier and economy options per provider. Where a price or feature could not be verified on an official page, that saving is disabled and labelled, not estimated.",
   },
   {
-    q: "Does cheaper mean worse quality?",
-    a: "Not automatically. Recommendations only use models whose task-specific quality tier meets your requirement; “must stay frontier” never downgrades. The top-3 table shows tier and price side by side.",
+    q: "Do I need an API key or an account?",
+    a: "No. There is no login and you never need your own API key. The optional plain-English extractor runs server-side within a hard daily spend cap; if it is off or fails, manual entry works exactly the same. Email is optional and only asked after you have seen results.",
   },
   {
-    q: "What is the Meterline 20%?",
-    a: "A clearly-labelled hypothetical committed-capacity scenario from the brief, shown separately from provider savings. It is an assumption for planning, not a quote or a real price.",
+    q: "Does TokenCompass change my production AI infrastructure?",
+    a: "No. TokenCompass only analyses and reports — it never routes your traffic, touches your API keys, or changes your production setup. The Meterline 20% figure is a clearly-labelled hypothetical scenario, not a quote, and any model change is yours to evaluate and make.",
   },
 ] as const;
 
@@ -117,12 +117,12 @@ export default function Home() {
 
       <main className="w-full flex-1">
         {/* Hero */}
-        <section className="relative overflow-hidden" aria-labelledby="hero-heading">
+        <section className="relative flex flex-col overflow-hidden lg:min-h-[calc(100svh-3.65rem)]" aria-labelledby="hero-heading">
           <div className="bg-blueprint absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_35%,black,transparent)]" aria-hidden="true" />
           <div className="animate-glow absolute -top-32 left-1/2 h-96 w-96 -translate-x-[70%] rounded-full bg-emerald-500/20 blur-3xl" aria-hidden="true" />
           <div className="animate-glow absolute top-24 left-1/2 h-80 w-80 -translate-x-[10%] rounded-full bg-teal-500/15 blur-3xl [animation-delay:-4s]" aria-hidden="true" />
 
-          <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-6 pt-10 pb-10 sm:pt-14 lg:min-h-[calc(100svh-6.75rem)] lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <div className="relative mx-auto grid w-full max-w-6xl flex-1 gap-10 px-6 py-10 sm:py-12 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-8">
             <Reveal>
               <p className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-emerald-300 uppercase">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -130,10 +130,10 @@ export default function Home() {
               </p>
               <h1
                 id="hero-heading"
-                className="mt-5 text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+                className="mt-5 max-w-[16ch] text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem]"
               >
-                Cut your LLM bill{" "}
-                <span className="text-gradient">without cutting quality.</span>
+                <span className="block">Cut your LLM bill</span>
+                <span className="text-gradient block">without cutting quality.</span>
               </h1>
               <p className="mt-4 max-w-xl text-base leading-7 text-zinc-400 sm:text-lg sm:leading-8">
                 Describe your workload, compare defensible cheaper models, and see
@@ -229,48 +229,71 @@ export default function Home() {
                     ) : null}
                     .
                   </p>
-                  <a href="#manual" className="mt-4 inline-block text-sm font-medium text-accent underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                  <p className="mt-3 text-sm font-semibold text-accent tabular-nums">
+                    Saves $
+                    {Math.round(
+                      WORKED_EXAMPLE.baselineMonthlyUsd -
+                        WORKED_EXAMPLE.optimizedMonthlyUsd,
+                    ).toLocaleString()}
+                    /mo · $
+                    {Math.round(
+                      (WORKED_EXAMPLE.baselineMonthlyUsd -
+                        WORKED_EXAMPLE.optimizedMonthlyUsd) *
+                        12,
+                    ).toLocaleString()}
+                    /yr
+                  </p>
+                  <a href="#manual" className="mt-3 inline-block text-sm font-medium text-accent underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                     Try your own workload ↓
                   </a>
+
+                  <div className="mt-5 border-t border-white/10 pt-4">
+                    <h3 className="text-[11px] font-semibold tracking-wide text-zinc-300 uppercase">
+                      Cheapest today · checked {CATALOG_LAST_VERIFIED_AT}
+                    </h3>
+                    <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2">
+                      {cheapest.map(({ provider, cheapest: model }) => (
+                        <li key={provider.id} className="flex min-w-0 items-baseline justify-between gap-2">
+                          <span className="min-w-0">
+                            <span className="block truncate text-xs font-medium text-white">
+                              {provider.label}
+                            </span>
+                            <span className="block truncate text-[11px] text-fog">
+                              {model?.displayName}
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-mono text-xs whitespace-nowrap text-accent tabular-nums">
+                            {formatUsd(model?.inputPer1MUsd ?? 0)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
 
-              <div className="rounded-2xl border border-line bg-pine-800/70 p-5 shadow-2xl">
-                <h2 className="text-sm font-semibold tracking-wide text-zinc-300 uppercase">
-                  Live catalog snapshot
-                </h2>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Cheapest input price per provider · checked {CATALOG_LAST_VERIFIED_AT}
-                </p>
-                <ul className="mt-4 space-y-2.5">
-                  {cheapest.map(({ provider, cheapest: model }) => (
-                    <li key={provider.id} className="flex items-baseline justify-between gap-3 border-b border-white/5 pb-2 last:border-0 last:pb-0">
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-white">{provider.label}</span>
-                        <span className="block truncate text-xs text-zinc-400">{model?.displayName}</span>
-                      </span>
-                      <span className="shrink-0 font-mono text-sm whitespace-nowrap text-emerald-300 tabular-nums">
-                        from {formatUsd(model?.inputPer1MUsd ?? 0)}
-                        <span className="text-zinc-400"> /1M in</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <a href="#manual" className="mt-5 inline-block text-sm font-medium text-emerald-300 underline-offset-4 transition hover:text-emerald-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
-                  See all 18 models in the calculator ↓
-                </a>
-              </div>
               </div>
             </Reveal>
           </div>
 
-          {/* Marquee strip */}
-          <div className="relative border-y border-white/10 bg-white/[0.02] py-3" aria-hidden="true">
-            <div className="animate-marquee flex w-max items-center gap-10 pr-10 whitespace-nowrap">
-              {[...PROVIDER_MARQUEE, ...PROVIDER_MARQUEE].map((item, i) => (
-                <span key={i} className="flex items-center gap-10 text-sm font-semibold tracking-[0.2em] text-zinc-500 uppercase">
-                  {item}
-                  <span className="text-emerald-500">✦</span>
-                </span>
+          {/* Marquee strip — two identical halves for a seamless loop,
+              edge-faded so nothing clips mid-word. */}
+          <div
+            className="relative shrink-0 overflow-hidden border-y border-line bg-pine-900/60 py-3 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]"
+            aria-hidden="true"
+          >
+            <div className="animate-marquee flex w-max items-center whitespace-nowrap">
+              {[0, 1].map((copy) => (
+                <div key={copy} className="flex items-center">
+                  {PROVIDER_MARQUEE.map((item) => (
+                    <span
+                      key={`${copy}-${item}`}
+                      className="flex items-center text-[13px] font-semibold tracking-[0.18em] text-zinc-400 uppercase"
+                    >
+                      <span className="px-6">{item}</span>
+                      <span className="text-accent">✦</span>
+                    </span>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
@@ -289,52 +312,121 @@ export default function Home() {
           </Reveal>
         </div>
 
-        <section aria-labelledby="faq-heading" className="mx-auto w-full max-w-4xl scroll-mt-24 px-6 pb-20">
+        <section aria-labelledby="faq-heading" className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 pb-24">
           <Reveal>
-            <h2 id="faq-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Frequently asked questions
-            </h2>
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
-              {FAQS.map((faq, index) => (
-                <details
-                  key={faq.q}
-                  className={`group rounded-2xl border border-line bg-pine-800/60 px-4 py-4 open:border-accent/40 sm:px-5 ${
-                    index === FAQS.length - 1 ? "sm:col-span-2" : ""
-                  }`}
-                >
-                  <summary className="cursor-pointer list-none text-[15px] leading-snug font-medium marker:text-accent focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-base [&::-webkit-details-marker]:hidden">
-                    {faq.q}
+            <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+              <div className="lg:sticky lg:top-24 lg:self-start">
+                <p className="font-mono text-xs font-semibold tracking-[0.22em] text-accent uppercase">
+                  FAQ · Common questions
+                </p>
+                <h2 id="faq-heading" className="mt-4 text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+                  Everything you need to know before optimizing.
+                </h2>
+                <p className="mt-4 max-w-md leading-7 text-fog">
+                  Straight answers on privacy, accuracy, and what TokenCompass
+                  does — and does not — touch in your stack.
+                </p>
+                <ul className="mt-8 space-y-2.5 border-t border-line pt-5 font-mono text-xs text-fog">
+                  <li className="flex items-baseline justify-between gap-4">
+                    <span>Catalog</span>
+                    <span className="text-zinc-200">18 models · checked {CATALOG_LAST_VERIFIED_AT}</span>
+                  </li>
+                  <li className="flex items-baseline justify-between gap-4">
+                    <span>Engine</span>
+                    <span className="text-zinc-200">Deterministic · no LLM math</span>
+                  </li>
+                  <li className="flex items-baseline justify-between gap-4">
+                    <span>Reports</span>
+                    <span className="text-zinc-200">Public snapshots · PII-free</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="divide-y divide-line border-y border-line">
+              {FAQS.map((faq) => (
+                <details key={faq.q} className="group">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-5 pr-1 text-base leading-snug font-medium transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
+                    <span>{faq.q}</span>
+                    <span aria-hidden="true" className="relative h-4 w-4 shrink-0 text-accent">
+                      <span className="absolute top-1/2 left-0 h-px w-full -translate-y-1/2 bg-current" />
+                      <span className="absolute top-0 left-1/2 h-full w-px -translate-x-1/2 bg-current group-open:hidden" />
+                    </span>
                   </summary>
-                  <p className="mt-2.5 text-sm leading-6 text-fog">{faq.a}</p>
+                  <p className="max-w-prose pb-6 text-sm leading-6 text-fog">{faq.a}</p>
                 </details>
               ))}
+              </div>
             </div>
           </Reveal>
         </section>
       </main>
 
-      <footer className="border-t border-line py-10">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-6 px-6">
-          <div className="max-w-md">
-            <p className="flex items-center gap-2.5 font-semibold tracking-tight">
-              <CompassMark />
-              TokenCompass
-            </p>
-            <p className="mt-3 text-sm leading-6 text-fog">
-              TokenCompass estimates costs from your inputs and published provider
-              pricing. Verify quality and usage with your own evaluations before switching.
-            </p>
+      <footer className="border-t border-line bg-pine-900/40">
+        <div className="mx-auto w-full max-w-6xl px-6 pt-12 pb-8">
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.7fr_0.8fr_0.9fr]">
+            <div className="max-w-sm sm:col-span-2 lg:col-span-1">
+              <p className="flex items-center gap-2.5 font-semibold tracking-tight">
+                <CompassMark />
+                TokenCompass
+              </p>
+              <p className="mt-4 text-sm leading-6 text-fog">
+                Deterministic LLM cost analysis from your inputs and published
+                provider pricing. Verify quality and usage with your own
+                evaluations before switching.
+              </p>
+              <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-line bg-pine-800/70 px-3 py-1.5 font-mono text-[11px] text-fog">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+                Catalog checked {CATALOG_LAST_VERIFIED_AT} · 18 models
+              </p>
+            </div>
+
+            <nav aria-label="Calculator">
+              <h3 className="text-xs font-semibold tracking-[0.18em] text-zinc-400 uppercase">
+                Calculator
+              </h3>
+              <ul className="mt-4 space-y-1 text-sm text-fog">
+                <li><a href="#describe" className="-mx-2 block rounded px-2 py-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Describe my workload</a></li>
+                <li><a href="#manual" className="-mx-2 block rounded px-2 py-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Enter workloads manually</a></li>
+                <li><a href="#how-it-works" className="-mx-2 block rounded px-2 py-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">How it works</a></li>
+              </ul>
+            </nav>
+
+            <nav aria-label="Methodology">
+              <h3 className="text-xs font-semibold tracking-[0.18em] text-zinc-400 uppercase">
+                Methodology
+              </h3>
+              <ul className="mt-4 space-y-1 text-sm text-fog">
+                <li><a href="#faq-heading" className="-mx-2 block rounded px-2 py-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">How accurate are estimates?</a></li>
+                <li><a href="#faq-heading" className="-mx-2 block rounded px-2 py-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Is my data stored?</a></li>
+                <li><a href="#how-it-works" className="-mx-2 block rounded px-2 py-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">No double-counting</a></li>
+              </ul>
+            </nav>
+
+            <div>
+              <h3 className="text-xs font-semibold tracking-[0.18em] text-zinc-400 uppercase">
+                Open source
+              </h3>
+              <ul className="mt-4 space-y-1 text-sm text-fog">
+                <li>
+                  <a
+                    href="https://github.com/viggu777/TokenCompass"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="-mx-2 block rounded px-2 py-2 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    GitHub repository ↗
+                  </a>
+                </li>
+                <li className="px-2 py-2">Pricing sources &amp; model tiers live in the repo root.</li>
+              </ul>
+            </div>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-fog">
-            <a href="#describe" className="rounded px-1 py-1 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Describe</a>
-            <a href="#manual" className="rounded px-1 py-1 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Calculator</a>
-            <a href="#how-it-works" className="rounded px-1 py-1 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">How it works</a>
-            <a href="#faq-heading" className="rounded px-1 py-1 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">FAQ</a>
-          </nav>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-6 text-xs text-fog">
+            <p>© 2026 TokenCompass. Estimates only — actual bills vary with real token mixes.</p>
+            <p className="font-mono">Deterministic engine · Sourced pricing · PII-free reports</p>
+          </div>
         </div>
-        <p className="mx-auto mt-6 w-full max-w-6xl px-6 text-xs text-fog">
-          Pricing catalog checked {CATALOG_LAST_VERIFIED_AT}. Estimates only — actual bills vary with real token mixes.
-        </p>
       </footer>
     </div>
   );
