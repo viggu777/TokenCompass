@@ -37,8 +37,11 @@ describe("WorkloadBuilder", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /calculate my costs/i }));
 
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toMatch(/requests/i);
+    // Error appears inline under the Monthly requests field only.
+    expect(
+      await screen.findByText(/expected number to be >=1/i),
+    ).toBeTruthy();
+    expect(screen.queryByText(/please fix the following/i)).toBeNull();
   });
 
   it("restores a saved draft from localStorage after reload", async () => {
@@ -119,13 +122,16 @@ describe("WorkloadBuilder", () => {
       ).toBe("40000"),
     );
 
-    // Calculate too early: friendly labels, no raw field names, and no
-    // blocking errors for quality/share defaults.
+    // Calculate too early: inline errors under the missing fields only —
+    // no bottom list, no raw field names, and no blocking errors for
+    // quality/share defaults.
     fireEvent.click(screen.getByRole("button", { name: /calculate my costs/i }));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/Current model/);
-    expect(alert.textContent).toMatch(/Average input tokens/);
-    expect(alert.textContent).not.toMatch(/modelId|qualityRequirement/);
+    const missingMsgs = await screen.findAllByText(/not in your description/i);
+    expect(missingMsgs.length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText(/please fix the following/i)).toBeNull();
+    expect(document.body.textContent).not.toMatch(
+      /"modelId"|qualityRequirement/,
+    );
 
     // Fill the missing core fields — each edit confirms that field.
     const modelSelect = screen.getByLabelText(
@@ -140,6 +146,8 @@ describe("WorkloadBuilder", () => {
     fireEvent.change(screen.getByLabelText(/avg output tokens/i), {
       target: { value: "300" },
     });
+    // Inline errors clear as soon as their field is edited.
+    expect(screen.queryAllByText(/not in your description/i)).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: /calculate my costs/i }));
     expect(await screen.findByText(/your estimated savings/i)).toBeTruthy();

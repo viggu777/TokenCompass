@@ -33,6 +33,8 @@ interface WorkloadLineEditorProps {
   line: WorkloadLine;
   index: number;
   provenance?: Partial<Record<string, FieldOrigin>>;
+  /** Inline per-field error messages (shown only under the wrong field). */
+  fieldErrors?: Partial<Record<string, string>>;
   canRemove: boolean;
   canDuplicate: boolean;
   onChange: (line: WorkloadLine, changedFields: string[]) => void;
@@ -44,6 +46,7 @@ export function WorkloadLineEditor({
   line,
   index,
   provenance,
+  fieldErrors,
   canRemove,
   canDuplicate,
   onChange,
@@ -88,6 +91,26 @@ export function WorkloadLineEditor({
     );
   }
 
+  // Inline error: red border on this control + message directly under it.
+  function fieldClass(field: string) {
+    return fieldErrors?.[field]
+      ? `${inputClass} border-red-400 ring-1 ring-red-400`
+      : inputClass;
+  }
+
+  function fieldError(field: string) {
+    const message = fieldErrors?.[field];
+    if (!message) return null;
+    return (
+      <p
+        id={`${line.id}-${field}-error`}
+        className="mt-1.5 text-xs font-medium text-red-300"
+      >
+        {message}
+      </p>
+    );
+  }
+
   const idPrefix = line.id;
   const [lineOpen, setLineOpen] = useState(true);
   // Caching/batch shares start visible only when AI extraction supplied
@@ -97,6 +120,15 @@ export function WorkloadLineEditor({
       Boolean(provenance?.repeatedPrefixShare) ||
       Boolean(provenance?.batchEligibleShare),
   );
+  // Reveal the section containing a field error so it is visible.
+  const hasFieldErrors = Boolean(
+    fieldErrors && Object.keys(fieldErrors).length > 0,
+  );
+  const effectiveLineOpen = lineOpen || hasFieldErrors;
+  const effectiveAdvancedOpen =
+    advancedOpen ||
+    Boolean(fieldErrors?.repeatedPrefixShare || fieldErrors?.batchEligibleShare);
+
   const currentModel = models.find((m) => m.apiModelId === line.modelId);
   const providerLabel =
     PROVIDERS.find((p) => p.id === line.providerId)?.label ?? line.providerId;
@@ -113,22 +145,22 @@ export function WorkloadLineEditor({
         </span>
         <button
           type="button"
-          aria-expanded={lineOpen}
+          aria-expanded={effectiveLineOpen}
           aria-controls={`${idPrefix}-body`}
           onClick={() => setLineOpen((open) => !open)}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-emerald-300 transition hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
         >
-          {lineOpen ? "Collapse" : "Expand"}
+          {effectiveLineOpen ? "Collapse" : "Expand"}
           <span
             aria-hidden="true"
-            className={`inline-block transition-transform ${lineOpen ? "rotate-180" : ""}`}
+            className={`inline-block transition-transform ${effectiveLineOpen ? "rotate-180" : ""}`}
           >
             ▾
           </span>
         </button>
       </div>
 
-      <div id={`${idPrefix}-body`} hidden={!lineOpen}>
+      <div id={`${idPrefix}-body`} hidden={!effectiveLineOpen}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={`${idPrefix}-provider`} className="mb-1 block text-sm font-medium">
@@ -136,7 +168,8 @@ export function WorkloadLineEditor({
           </label>
           <select
             id={`${idPrefix}-provider`}
-            className={inputClass}
+            className={fieldClass("providerId")}
+            aria-invalid={Boolean(fieldErrors?.providerId)}
             value={line.providerId}
             onChange={(e) => changeProvider(e.target.value as ProviderId)}
           >
@@ -146,6 +179,7 @@ export function WorkloadLineEditor({
               </option>
             ))}
           </select>
+          {fieldError("providerId")}
         </div>
 
         <div>
@@ -154,7 +188,8 @@ export function WorkloadLineEditor({
           </label>
           <select
             id={`${idPrefix}-model`}
-            className={inputClass}
+            className={fieldClass("modelId")}
+            aria-invalid={Boolean(fieldErrors?.modelId)}
             value={line.modelId}
             onChange={(e) => update({ modelId: e.target.value })}
           >
@@ -164,6 +199,7 @@ export function WorkloadLineEditor({
               </option>
             ))}
           </select>
+          {fieldError("modelId")}
         </div>
 
         <div>
@@ -175,11 +211,13 @@ export function WorkloadLineEditor({
             type="number"
             min={1}
             inputMode="numeric"
-            className={inputClass}
+            className={fieldClass("requestsPerMonth")}
+            aria-invalid={Boolean(fieldErrors?.requestsPerMonth)}
             value={line.requestsPerMonth}
             onChange={(e) => setNumber("requestsPerMonth", e.target.value)}
             aria-describedby={`${idPrefix}-requests-help`}
           />
+          {fieldError("requestsPerMonth")}
           <p id={`${idPrefix}-requests-help`} className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
             Requests to this model per month, e.g. 40,000.
           </p>
@@ -191,7 +229,8 @@ export function WorkloadLineEditor({
           </label>
           <select
             id={`${idPrefix}-task`}
-            className={inputClass}
+            className={fieldClass("taskType")}
+            aria-invalid={Boolean(fieldErrors?.taskType)}
             value={line.taskType}
             onChange={(e) =>
               update({ taskType: e.target.value as WorkloadLine["taskType"] })
@@ -203,6 +242,7 @@ export function WorkloadLineEditor({
               </option>
             ))}
           </select>
+          {fieldError("taskType")}
         </div>
 
         <div>
@@ -214,11 +254,13 @@ export function WorkloadLineEditor({
             type="number"
             min={0}
             inputMode="numeric"
-            className={inputClass}
+            className={fieldClass("averageInputTokens")}
+            aria-invalid={Boolean(fieldErrors?.averageInputTokens)}
             value={line.averageInputTokens}
             onChange={(e) => setNumber("averageInputTokens", e.target.value)}
             aria-describedby={`${idPrefix}-tokens-help`}
           />
+          {fieldError("averageInputTokens")}
         </div>
 
         <div>
@@ -230,11 +272,13 @@ export function WorkloadLineEditor({
             type="number"
             min={0}
             inputMode="numeric"
-            className={inputClass}
+            className={fieldClass("averageOutputTokens")}
+            aria-invalid={Boolean(fieldErrors?.averageOutputTokens)}
             value={line.averageOutputTokens}
             onChange={(e) => setNumber("averageOutputTokens", e.target.value)}
             aria-describedby={`${idPrefix}-tokens-help`}
           />
+          {fieldError("averageOutputTokens")}
           <p id={`${idPrefix}-tokens-help`} className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
             Per request. Check your usage console or estimate prompt + reply length.
           </p>
@@ -246,7 +290,8 @@ export function WorkloadLineEditor({
           </label>
           <select
             id={`${idPrefix}-quality`}
-            className={inputClass}
+            className={fieldClass("qualityRequirement")}
+            aria-invalid={Boolean(fieldErrors?.qualityRequirement)}
             value={line.qualityRequirement}
             onChange={(e) =>
               update({
@@ -260,12 +305,13 @@ export function WorkloadLineEditor({
               </option>
             ))}
           </select>
+          {fieldError("qualityRequirement")}
         </div>
 
         <div className="sm:col-span-2">
           <button
             type="button"
-            aria-expanded={advancedOpen}
+            aria-expanded={effectiveAdvancedOpen}
             aria-controls={`${idPrefix}-advanced`}
             onClick={() => setAdvancedOpen((open) => !open)}
             className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-emerald-300 transition hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
@@ -273,14 +319,14 @@ export function WorkloadLineEditor({
             Caching &amp; batch shares
             <span
               aria-hidden="true"
-              className={`inline-block transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+              className={`inline-block transition-transform ${effectiveAdvancedOpen ? "rotate-180" : ""}`}
             >
               ▾
             </span>
           </button>
         </div>
 
-        <div id={`${idPrefix}-advanced`} hidden={!advancedOpen} className="grid grid-cols-2 gap-3 sm:col-span-2">
+        <div id={`${idPrefix}-advanced`} hidden={!effectiveAdvancedOpen} className="grid grid-cols-2 gap-3 sm:col-span-2">
           <div>
             <label htmlFor={`${idPrefix}-repeated`} className="mb-1 block text-sm font-medium">
               {fieldLabel("repeatedPrefixShare", "Repeated prefix (%)")}
@@ -291,11 +337,13 @@ export function WorkloadLineEditor({
               min={0}
               max={100}
               inputMode="numeric"
-              className={inputClass}
+              className={fieldClass("repeatedPrefixShare")}
+              aria-invalid={Boolean(fieldErrors?.repeatedPrefixShare)}
               value={Math.round(line.repeatedPrefixShare * 100)}
               onChange={(e) => setShare("repeatedPrefixShare", e.target.value)}
               aria-describedby={`${idPrefix}-shares-help`}
             />
+            {fieldError("repeatedPrefixShare")}
           </div>
           <div>
             <label htmlFor={`${idPrefix}-batch`} className="mb-1 block text-sm font-medium">
@@ -307,11 +355,13 @@ export function WorkloadLineEditor({
               min={0}
               max={100}
               inputMode="numeric"
-              className={inputClass}
+              className={fieldClass("batchEligibleShare")}
+              aria-invalid={Boolean(fieldErrors?.batchEligibleShare)}
               value={Math.round(line.batchEligibleShare * 100)}
               onChange={(e) => setShare("batchEligibleShare", e.target.value)}
               aria-describedby={`${idPrefix}-shares-help`}
             />
+            {fieldError("batchEligibleShare")}
           </div>
           <p id={`${idPrefix}-shares-help`} className="col-span-2 text-xs text-zinc-600 dark:text-zinc-400">
             Repeated prefix = shared system prompt/context in input. Can wait = share of requests that can run as batch (up to 24h).

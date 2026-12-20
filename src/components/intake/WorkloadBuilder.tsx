@@ -67,6 +67,10 @@ export function WorkloadBuilder() {
   const [lines, setLines] = useState<WorkloadLine[]>(() => [defaultLine()]);
   const [provenance, setProvenance] = useState<ProvenanceByLine>({});
   const [errors, setErrors] = useState<string[]>([]);
+  // Inline errors only: lineId -> field -> message, shown under that field.
+  const [fieldErrors, setFieldErrors] = useState<
+    Record<string, Partial<Record<string, string>>>
+  >({});
   const [result, setResult] = useState<CostEngineResult | null>(null);
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -108,6 +112,14 @@ export function WorkloadBuilder() {
         for (const field of changedFields) delete nextFields[field];
         return { ...current, [updated.id]: nextFields };
       });
+      // Clear the inline error for edited fields right away.
+      setFieldErrors((current) => {
+        const fields = current[updated.id];
+        if (!fields) return current;
+        const nextFields = { ...fields };
+        for (const field of changedFields) delete nextFields[field];
+        return { ...current, [updated.id]: nextFields };
+      });
     }
     setErrors([]);
     setResult(null);
@@ -128,6 +140,11 @@ export function WorkloadBuilder() {
 
   function removeLine(id: string) {
     setLines((current) => current.filter((line) => line.id !== id));
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
     setResult(null);
   }
 
@@ -164,6 +181,7 @@ export function WorkloadBuilder() {
   ) {
     setLines(draftLines);
     setProvenance(draftProvenance);
+    setFieldErrors({});
     setErrors([]);
     setResult(null);
     requestAnimationFrame(() => scrollToId("manual"));
@@ -193,20 +211,51 @@ export function WorkloadBuilder() {
     batchEligibleShare: "Batch-eligible share",
   };
 
-  function missingProvenanceErrors(): string[] {
-    const problems: string[] = [];
-    lines.forEach((line, index) => {
+  const FIELD_DOM_ID: Record<string, string> = {
+    providerId: "provider",
+    modelId: "model",
+    requestsPerMonth: "requests",
+    averageInputTokens: "input-tokens",
+    averageOutputTokens: "output-tokens",
+    taskType: "task",
+    qualityRequirement: "quality",
+    repeatedPrefixShare: "repeated",
+    batchEligibleShare: "batch",
+  };
+
+  function missingFieldErrors(): Record<
+    string,
+    Partial<Record<string, string>>
+  > {
+    const result: Record<string, Partial<Record<string, string>>> = {};
+    for (const line of lines) {
       const fields = provenance[line.id];
-      if (!fields) return;
+      if (!fields) continue;
       for (const field of BLOCKING_FIELDS) {
         if (fields[field] === "missing") {
-          problems.push(
-            `Line ${index + 1}: ${FIELD_LABELS[field]} — not in your description. Please enter or confirm it above.`,
-          );
+          (result[line.id] ??= {})[field] =
+            "Not in your description — please enter or confirm this field.";
         }
       }
-    });
-    return problems;
+    }
+    return result;
+  }
+
+  function focusFirstFieldError(
+    map: Record<string, Partial<Record<string, string>>>,
+  ) {
+    for (const line of lines) {
+      const lineErrors = map[line.id];
+      if (!lineErrors) continue;
+      for (const field of Object.keys(lineErrors)) {
+        const domId = `${line.id}-${FIELD_DOM_ID[field] ?? field}`;
+        requestAnimationFrame(() => {
+          scrollToId(domId);
+          document.getElementById(domId)?.focus();
+        });
+        return;
+      }
+    }
   }
 
   function friendlyIssue(path: readonly PropertyKey[], message: string): string {
@@ -225,10 +274,12 @@ export function WorkloadBuilder() {
   }
 
   async function handleCalculate() {
-    const missing = missingProvenanceErrors();
-    if (missing.length > 0) {
-      setErrors(missing);
+    const missing = missingFieldErrors();
+    if (Object.keys(missing).length > 0) {
+      setFieldErrors(missing);
+      setErrors([]);
       setResult(null);
+      focusFirstFieldError(missing);
       return;
     }
     // Accept reviewed defaults for non-blocking missing fields.
@@ -247,15 +298,37 @@ export function WorkloadBuilder() {
     });
     const validated = reviewedWorkloadSchema.safeParse({ lines });
     if (!validated.success) {
-      setErrors(
-        validated.error.issues.map((issue) =>
-          friendlyIssue(issue.path, issue.message),
-        ),
-      );
+      const map: Record<string, Partial<Record<string, string>>> = {};
+      const generic: string[] = [];
+      for (const issue of validated.error.issues) {
+        const [first, second, third] = issue.path;
+        const lineIndex =
+          first === "lines" && typeof second === "number"
+            ? second
+            : typeof first === "number"
+              ? first
+              : null;
+        const field =
+          first === "lines" && typeof third === "string"
+            ? third
+            : typeof second === "string"
+              ? second
+              : null;
+        const lineId = lineIndex !== null ? lines[lineIndex]?.id : undefined;
+        if (lineId && field && FIELD_LABELS[field]) {
+          (map[lineId] ??= {})[field] = issue.message;
+        } else {
+          generic.push(friendlyIssue(issue.path, issue.message));
+        }
+      }
+      setFieldErrors(map);
+      setErrors(generic);
       setResult(null);
+      focusFirstFieldError(map);
       return;
     }
     try {
+      setFieldErrors({});
       setErrors([]);
       const outcome = await computeReport(validated.data.lines);
       setResult(outcome.result);
@@ -281,6 +354,7 @@ export function WorkloadBuilder() {
     }
     setLines([defaultLine()]);
     setProvenance({});
+    setFieldErrors({});
     setErrors([]);
     setResult(null);
   }
@@ -305,6 +379,7 @@ export function WorkloadBuilder() {
               line={line}
               index={index}
               provenance={provenance[line.id]}
+              fieldErrors={fieldErrors[line.id]}
               canRemove={lines.length > 1}
               canDuplicate={lines.length < LIMITS.MAX_WORKLOAD_LINES}
               onChange={updateLine}
@@ -314,13 +389,14 @@ export function WorkloadBuilder() {
           ))}
         </div>
 
+        {/* Field errors appear inline under their own field (above).
+            This box is only for general messages with no single field. */}
         {errors.length > 0 ? (
           <div
             role="alert"
             className="mt-5 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
           >
-            <p className="font-semibold">Please fix the following before calculating:</p>
-            <ul className="mt-1 list-inside list-disc space-y-1">
+            <ul className="list-inside list-disc space-y-1">
               {errors.map((error) => (
                 <li key={error}>{error}</li>
               ))}
