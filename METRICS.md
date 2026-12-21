@@ -12,7 +12,7 @@ Why this metric: TokenCompass is a lead-generation asset, not a daily-use produc
 2. **Calculation → saved report rate.** Trust and shareability, driven by results-page clarity and by the email ask arriving only after value is shown. Low rate + high calculations means the output is not believed or not screenshot-worthy.
 3. **Qualified rate (saved reports ≥ $500/month savings).** Targeting quality: whether distribution reaches teams with real, inefficient spend — exactly who Meterline sells to.
 
-Qualified savings reports = calculations × save rate × qualification rate. Weekly, not daily, because the underlying behaviour is episodic: a single launch day can legitimately triple a week's number.
+Qualified savings reports = calculations × save rate × qualification rate, measured weekly because the behaviour is episodic.
 
 ## What I'd instrument first
 
