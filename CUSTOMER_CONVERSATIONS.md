@@ -6,7 +6,7 @@
 
 - **Who:** A colleague from my workplace at Sarpanch Mitra. Name/initials, exact role, and company stage to be confirmed in the conversation itself.
 - **Why them:** They work where LLM/API costs are a real operating expense rather than a hobby subscription, so they can speak to how the bill is reviewed, who notices it, and what would trigger a model change.
-- **What I know so far:** Only that they are a real practitioner in my workplace orbit. I have not yet asked them about monthly LLM spend, which models they use, or whether they have ever compared alternatives — I will not guess those numbers here.
+- **Known usage (from working with them):** they use Muse for coding work at the company — a per-seat AI coding subscription rather than metered API usage, which is exactly the contrast this product studies: flat-fee convenience hides per-task model choice entirely. I have not yet asked them about monthly cost, who pays for the seats, which tasks still go to a frontier model out of habit, or whether they have ever compared alternatives — I will not guess those numbers or put quotes in their mouth here.
 - **Questions to ask (10–15 minutes):** What does your team spend per month on LLM APIs, roughly? When did you last change a model or pricing tier, and what prompted it? Which tasks still run on a frontier model out of habit? What would you need to see — a price, a benchmark, a trial — before switching a production workload?
 - **To complete this section:** their approx. monthly spend band, three direct quotes from the actual conversation, the most surprising thing they said, and one concrete product change it caused. I will only write those after the call happens.
 

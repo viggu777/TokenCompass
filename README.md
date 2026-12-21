@@ -11,11 +11,11 @@ TokenCompass is a free LLM cost optimizer for engineering teams and founders who
 
 ![Plain-English intake with extracted fields and provenance badges](screenshots/02-ai-intake.png)
 
-![Results dashboard with headline savings and lever contribution chart](screenshots/03-results.png)
+![Public shareable report page with headline savings](screenshots/03-report.png)
 
-![Public shareable report page](screenshots/04-report.png)
+**Demo video:** https://youtu.be/0-d8BjcsAuI — screen recording of the live site (homepage → AI intake → review/edit → results → saved shareable report).
 
-**Demo video:** TODO_ADD_DEMO_VIDEO_LINK — a 2–3 minute screen recording of the live site (homepage → AI intake → review/edit → results → saved shareable report), recorded from the deployed URL.
+**Lighthouse (mobile, deployed URL):** Performance 100 · Accessibility 100 · Best Practices 100.
 
 ## What it does
 

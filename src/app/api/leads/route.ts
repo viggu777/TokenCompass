@@ -83,8 +83,21 @@ export async function POST(request: Request): Promise<Response> {
       monthlySpendBand: lead.monthlySpendBand,
     });
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
+    // Email links must use the deployed origin: ignore a localhost
+    // NEXT_PUBLIC_APP_URL when the request itself came from a deployed
+    // host (a common misconfiguration when copying local env values).
+    const requestOrigin = new URL(request.url).origin;
+    const envAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    let appUrl = requestOrigin;
+    if (envAppUrl) {
+      try {
+        const parsed = new URL(envAppUrl);
+        const isLocal = ["localhost", "127.0.0.1"].includes(parsed.hostname);
+        if (!isLocal) appUrl = parsed.origin;
+      } catch {
+        appUrl = requestOrigin;
+      }
+    }
     const emailDelivered = await sendReportEmail(
       lead.email,
       `${appUrl.replace(/\/$/, "")}/report/${lead.reportSlug}`,
